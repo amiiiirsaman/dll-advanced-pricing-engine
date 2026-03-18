@@ -1,0 +1,11 @@
+dealer_id,name,tier,segment,region,yrs_relationship,portfolio_volume_m
+D001,AgriPower Solutions,Tier 1,Agriculture,Midwest,12,185.4
+D002,SiteForce Equipment,Tier 2,Construction,Southeast,7,92.1
+D003,MedTech Finance Partners,Tier 1,Healthcare,Northeast,15,340.7
+D004,TechCapital Group,Tier 2,Technology,West,5,67.3
+D005,FleetPro Leasing,Tier 1,Transportation,National,10,220.0
+D006,GreenCapital Finance,Tier 2,Clean Energy,West,4,55.8
+D007,PrintPro Capital,Tier 3,Office Equipment,South,2,18.2
+D008,HarvestTech Funding,Tier 1,Agriculture,Plains,9,145.6
+D009,BuildRight Capital,Tier 2,Construction,Southwest,6,78.4
+D010,HealthFirst Equipment,Tier 1,Healthcare,Midwest,11,198.3

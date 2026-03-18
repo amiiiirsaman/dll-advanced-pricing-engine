@@ -1,0 +1,11 @@
+equip_id,name,manufacturer,asset_class,useful_life_yrs,residual_benchmark
+E001,John Deere 8R Tractor,John Deere,Agricultural Machinery,15,0.42
+E002,Caterpillar 320 Excavator,Caterpillar,Heavy Construction,12,0.38
+E003,Siemens MAGNETOM MRI Scanner,Siemens Healthineers,Medical Imaging,10,0.25
+E004,HPE ProLiant DL380 Server Rack,HPE,IT Infrastructure,5,0.2
+E005,Kenworth T680 Semi-Truck,Kenworth,Commercial Transport,10,0.35
+E006,SMA Sunny Tripower Solar Array,SMA Solar,Renewable Energy,25,0.3
+E007,Canon varioPRINT Production Press,Canon,Production Print,7,0.22
+E008,AGCO Fendt 900 Combine,AGCO,Agricultural Machinery,12,0.4
+E009,Komatsu PC360 Excavator,Komatsu,Heavy Construction,12,0.36
+E010,GE Voluson E10 Ultrasound,GE Healthcare,Medical Imaging,8,0.28

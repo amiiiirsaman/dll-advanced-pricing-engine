@@ -1,0 +1,46 @@
+import React from 'react';
+import { Scenario } from '../../services/api';
+
+interface Props { scenarios: Scenario[]; dealSize: number; }
+
+export default function ScenarioTable({ scenarios, dealSize }: Props) {
+  return (
+    <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+      <div className="px-5 py-3 border-b border-gray-100">
+        <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider">Parallel Financing Scenarios</h2>
+        <p className="text-xs text-gray-400 mt-0.5">Optimizer evaluated 4 structures simultaneously · AI recommended highlighted</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              {['Structure', 'Advance Rate', 'Residual', 'ROA', 'NIM', 'Monthly Payment'].map(h => (
+                <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {scenarios.map(s => (
+              <tr
+                key={s.label}
+                className={`border-b border-gray-50 ${s.is_recommended ? 'bg-orange-50' : 'hover:bg-gray-50'}`}
+              >
+                <td className="px-4 py-3 font-semibold text-gray-800">
+                  {s.label}
+                  {s.is_recommended && (
+                    <span className="ml-2 text-xs bg-dll-orange text-white px-1.5 py-0.5 rounded font-medium">AI Pick</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-gray-700">{(s.advance_rate * 100).toFixed(0)}%</td>
+                <td className="px-4 py-3 text-gray-700">{(s.residual_value * 100).toFixed(0)}%</td>
+                <td className="px-4 py-3 font-semibold text-green-700">{s.projected_roa}%</td>
+                <td className="px-4 py-3 text-gray-700">{s.projected_nim}%</td>
+                <td className="px-4 py-3 font-semibold text-gray-900">${Number(s.monthly_payment).toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
