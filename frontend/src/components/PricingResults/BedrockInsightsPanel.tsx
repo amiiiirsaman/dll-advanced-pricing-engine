@@ -21,7 +21,7 @@ export default function BedrockInsightsPanel({ insights }: Props) {
           <div className="w-2 h-2 rounded-full bg-dll-orange animate-pulse" />
           <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider">Bedrock AI Insights</h2>
         </div>
-        <span className="text-xs text-gray-400">Claude 3.5 Sonnet · Live</span>
+        <span className="text-xs text-gray-400">Claude Sonnet 4 · Live</span>
       </div>
 
       {/* Tabs */}
@@ -45,7 +45,7 @@ export default function BedrockInsightsPanel({ insights }: Props) {
         {isLoading ? (
           <div className="flex items-center gap-3 text-sm text-gray-500">
             <div className="w-5 h-5 border-2 border-dll-orange border-t-transparent rounded-full animate-spin" />
-            Querying Bedrock Claude 3.5 for Insights...
+            Querying Bedrock Claude Sonnet 4 for Insights...
           </div>
         ) : (
           <>

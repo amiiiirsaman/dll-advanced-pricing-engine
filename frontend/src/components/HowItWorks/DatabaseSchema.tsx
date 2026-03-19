@@ -68,11 +68,11 @@ const TABLES = [
   },
 ];
 
-const TIER_LABELS: Record<string, { label: string }> = {
-  core: { label: 'Core' },
-  central: { label: 'Central' },
-  output: { label: 'Output' },
-  ai: { label: 'AI-Generated' },
+const TIER_LABELS: Record<string, { label: string; gradientFrom: string; gradientTo: string; bgLight: string; borderColor: string; textColor: string }> = {
+  core: { label: 'Core', gradientFrom: 'from-blue-500', gradientTo: 'to-blue-600', bgLight: 'bg-blue-50', borderColor: 'border-blue-200', textColor: 'text-blue-600' },
+  central: { label: 'Central', gradientFrom: 'from-purple-500', gradientTo: 'to-violet-600', bgLight: 'bg-purple-50', borderColor: 'border-purple-200', textColor: 'text-purple-600' },
+  output: { label: 'Output', gradientFrom: 'from-emerald-500', gradientTo: 'to-green-600', bgLight: 'bg-emerald-50', borderColor: 'border-emerald-200', textColor: 'text-emerald-600' },
+  ai: { label: 'AI-Generated', gradientFrom: 'from-orange-500', gradientTo: 'to-amber-500', bgLight: 'bg-orange-50', borderColor: 'border-orange-200', textColor: 'text-orange-600' },
 };
 
 export default function DatabaseSchema() {
@@ -86,7 +86,7 @@ export default function DatabaseSchema() {
       </div>
 
       {/* Visual ERD */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-8 mb-8 overflow-x-auto">
+      <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl border border-slate-200 p-8 mb-8 overflow-x-auto">
         <div className="min-w-[800px]">
           {/* Top row: Core entities */}
           <div className="flex justify-center gap-8 mb-4">
@@ -102,10 +102,10 @@ export default function DatabaseSchema() {
 
           {/* Connector lines */}
           <div className="flex justify-center">
-            <svg width="600" height="60" className="text-gray-200">
-              <line x1="100" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="300" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="500" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
+            <svg width="600" height="60" className="text-purple-300">
+              <line x1="100" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="300" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="500" y1="0" x2="300" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
             </svg>
           </div>
 
@@ -124,12 +124,12 @@ export default function DatabaseSchema() {
 
           {/* Connector lines */}
           <div className="flex justify-center">
-            <svg width="800" height="60" className="text-gray-200">
-              <line x1="400" y1="0" x2="100" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="400" y1="0" x2="260" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="400" y1="0" x2="400" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="400" y1="0" x2="540" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
-              <line x1="400" y1="0" x2="700" y2="55" stroke="currentColor" strokeWidth="1" strokeDasharray="4" />
+            <svg width="800" height="60" className="text-emerald-300">
+              <line x1="400" y1="0" x2="100" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="400" y1="0" x2="260" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="400" y1="0" x2="400" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="400" y1="0" x2="540" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
+              <line x1="400" y1="0" x2="700" y2="55" stroke="currentColor" strokeWidth="2" strokeDasharray="4" />
             </svg>
           </div>
 
@@ -157,13 +157,13 @@ export default function DatabaseSchema() {
 
       {/* Legend */}
       <div className="flex flex-wrap justify-center gap-4 mt-6">
-        {Object.entries(TIER_LABELS).map(([key, { label }]) => (
+        {Object.entries(TIER_LABELS).map(([key, { label, gradientFrom, gradientTo }]) => (
           <div key={key} className="flex items-center gap-2 text-sm">
-            <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{label}</span>
+            <span className={`px-2 py-0.5 rounded text-xs font-medium bg-gradient-to-r ${gradientFrom} ${gradientTo} text-white shadow-sm`}>{label}</span>
           </div>
         ))}
         <div className="flex items-center gap-2 text-sm">
-          <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-900 text-white">LIVE</span>
+          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-sm animate-pulse">LIVE</span>
           <span className="text-gray-500">Populated by Bedrock at runtime</span>
         </div>
       </div>
@@ -195,32 +195,32 @@ function TableNode({
     >
       <div
         className={`
-          relative rounded-xl border p-3 transition-all duration-200
+          relative rounded-xl border-2 p-3 transition-all duration-200
           ${isSelected 
-            ? 'border-gray-900 bg-gray-900 shadow-lg' 
+            ? `${tierInfo.borderColor} ${tierInfo.bgLight} shadow-lg` 
             : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-md'}
         `}
       >
         {/* Live badge */}
         {table.live && (
-          <div className="absolute -top-2 -right-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-900 text-white shadow">
+          <div className="absolute -top-2 -right-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow animate-pulse">
             LIVE
           </div>
         )}
 
         {/* Icon */}
-        <div className={`w-10 h-10 mx-auto mb-2 rounded-lg flex items-center justify-center ${isSelected ? 'bg-white text-gray-900' : 'bg-gray-100 text-gray-600'}`}>
+        <div className={`w-10 h-10 mx-auto mb-2 rounded-lg flex items-center justify-center bg-gradient-to-br ${tierInfo.gradientFrom} ${tierInfo.gradientTo} text-white shadow-md`}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
           </svg>
         </div>
 
         {/* Name */}
-        <h4 className={`text-xs font-mono font-semibold text-center truncate ${isSelected ? 'text-white' : 'text-gray-900'}`}>{table.name}</h4>
+        <h4 className={`text-xs font-mono font-semibold text-center truncate ${isSelected ? tierInfo.textColor : 'text-gray-900'}`}>{table.name}</h4>
 
         {/* Tier badge */}
         <div className="mt-1 text-center">
-          <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-medium ${isSelected ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-500'}`}>
+          <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-medium bg-gradient-to-r ${tierInfo.gradientFrom} ${tierInfo.gradientTo} text-white shadow-sm`}>
             {tierInfo.label}
           </span>
         </div>
@@ -239,10 +239,10 @@ function TableDetail({
   const tierInfo = TIER_LABELS[table.tier];
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-lg animate-slide-up">
+    <div className={`bg-white rounded-xl border-2 ${tierInfo.borderColor} p-6 shadow-lg animate-slide-up`}>
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-xl bg-gray-900 text-white flex items-center justify-center">
+          <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${tierInfo.gradientFrom} ${tierInfo.gradientTo} text-white flex items-center justify-center shadow-lg`}>
             <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
             </svg>
@@ -250,21 +250,21 @@ function TableDetail({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-lg font-mono font-semibold text-gray-900">{table.name}</h3>
-              <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">
+              <span className={`px-2 py-0.5 rounded text-xs font-semibold bg-gradient-to-r ${tierInfo.gradientFrom} ${tierInfo.gradientTo} text-white shadow-sm`}>
                 {tierInfo.label}
               </span>
               {table.live && (
-                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-900 text-white">
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gradient-to-r from-rose-500 to-red-600 text-white animate-pulse shadow-sm">
                   LIVE
                 </span>
               )}
             </div>
-            <p className="text-sm text-gray-500">{table.description}</p>
+            <p className="text-sm text-gray-600">{table.description}</p>
           </div>
         </div>
         <button
           onClick={onClose}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+          className={`p-2 rounded-lg ${tierInfo.bgLight} text-gray-500 hover:${tierInfo.textColor} transition-colors`}
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -275,14 +275,14 @@ function TableDetail({
       <div className="grid md:grid-cols-2 gap-6">
         {/* Columns */}
         <div>
-          <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">Columns</h4>
+          <h4 className={`text-xs font-semibold ${tierInfo.textColor} uppercase tracking-wider mb-3`}>Columns</h4>
           <div className="flex flex-wrap gap-2">
             {table.columns.map((col, idx) => (
               <span
                 key={col}
                 className={`
                   px-2 py-1 rounded text-xs font-mono
-                  ${idx === 0 ? 'bg-gray-900 text-white font-semibold' : 'bg-gray-100 text-gray-600'}
+                  ${idx === 0 ? `bg-gradient-to-r ${tierInfo.gradientFrom} ${tierInfo.gradientTo} text-white font-semibold shadow-sm` : `${tierInfo.bgLight} ${tierInfo.textColor}`}
                 `}
               >
                 {col}
@@ -295,12 +295,12 @@ function TableDetail({
         {/* Relations */}
         {table.relations.length > 0 && (
           <div>
-            <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">Related Tables</h4>
+            <h4 className={`text-xs font-semibold ${tierInfo.textColor} uppercase tracking-wider mb-3`}>Related Tables</h4>
             <div className="flex flex-wrap gap-2">
               {table.relations.map(rel => (
                 <span
                   key={rel}
-                  className="px-2 py-1 rounded text-xs font-mono bg-gray-100 text-gray-600"
+                  className={`px-2 py-1 rounded text-xs font-mono ${tierInfo.bgLight} ${tierInfo.textColor}`}
                 >
                   → {rel}
                 </span>

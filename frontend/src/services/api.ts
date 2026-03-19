@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8001';
+const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export interface EvaluateRequest {
   dealer_id:      string;
@@ -36,13 +36,16 @@ export interface PricingResult {
 }
 
 export interface Scenario {
-  label:          string;
-  advance_rate:   number;
-  residual_value: number;
-  projected_roa:  number;
-  projected_nim:  number;
-  monthly_payment: number;
-  is_recommended: boolean;
+  label:             string;
+  advance_rate:      number;
+  residual_value:    number;
+  projected_roa:     number;
+  projected_nim:     number;
+  monthly_payment:   number;
+  is_recommended:    boolean;
+  scenario_assessment?: string;
+  optimization_note?:   string;
+  is_optimal?:       boolean;
 }
 
 export interface AIInsights {
@@ -52,12 +55,40 @@ export interface AIInsights {
   term_sheet_language:  string;
 }
 
+// 6-Agent Pipeline: New interfaces for Agent 4 (Compliance)
+export interface ComplianceResult {
+  policy_status:         'PASS' | 'WARN' | 'BLOCK';
+  policy_findings:       string[];
+  policy_summary:        string;
+  recommended_adjustments: string[];
+}
+
+// 6-Agent Pipeline: New interfaces for Agent 6 (HITL Escalation)
+export interface HITLDetail {
+  hitl_flag_reason:       string;
+  primary_risk_driver:    string;
+  analyst_action_required: string;
+  escalation_level:       'SENIOR_ANALYST' | 'RISK_COMMITTEE';
+}
+
+// 6-Agent Pipeline: Pipeline execution metadata
+export interface PipelineMeta {
+  agents_executed:             string[];
+  parallel_agents:             string[];
+  conditional_agents_triggered: string[];
+  total_agents:                number;
+  llm_agents:                  number;
+}
+
 export interface EvaluateResponse {
-  deal_context: Record<string, unknown>;
-  risk:         RiskResult;
-  pricing:      PricingResult;
-  scenarios:    Scenario[];
-  ai_insights:  AIInsights;
+  deal_context:  Record<string, unknown>;
+  risk:          RiskResult;
+  pricing:       PricingResult;
+  scenarios:     Scenario[];
+  compliance:    ComplianceResult;
+  ai_insights:   AIInsights;
+  hitl_detail:   HITLDetail | Record<string, never>;
+  pipeline_meta: PipelineMeta;
 }
 
 export interface HITLQueueItem {

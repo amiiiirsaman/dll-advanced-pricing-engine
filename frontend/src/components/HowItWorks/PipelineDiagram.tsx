@@ -19,6 +19,12 @@ const ScenarioIcon = () => (
   </svg>
 );
 
+const ShieldCheckIcon = () => (
+  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+  </svg>
+);
+
 const InsightIcon = () => (
   <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 0 0 1.5-.189m-1.5.189a6.01 6.01 0 0 1-1.5-.189m3.75 7.478a12.06 12.06 0 0 1-4.5 0m3.75 2.383a14.406 14.406 0 0 1-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 1 0-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
@@ -27,32 +33,66 @@ const InsightIcon = () => (
 
 const HITLIcon = () => (
   <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
   </svg>
 );
 
-const PIPELINE_STEPS = [
+type ExecutionType = 'Sequential' | 'Parallel' | 'Conditional';
+
+interface PipelineStep {
+  id: number;
+  name: string;
+  shortName: string;
+  Icon: React.FC;
+  description: string;
+  executionType: ExecutionType;
+  usesLLM: boolean;
+  condition?: string;
+  details: string[];
+  output: string;
+  color: string;
+  gradientFrom: string;
+  gradientTo: string;
+  bgLight: string;
+  borderColor: string;
+}
+
+const PIPELINE_STEPS: PipelineStep[] = [
   {
     id: 1,
-    name: 'Risk Model',
+    name: 'Risk Classification Agent',
     shortName: 'Risk',
     Icon: RiskIcon,
-    description: 'XGBoost-powered risk assessment',
+    description: 'Deterministic ML (XGBoost)',
+    executionType: 'Sequential',
+    usesLLM: false,
+    color: 'blue',
+    gradientFrom: 'from-blue-500',
+    gradientTo: 'to-blue-600',
+    bgLight: 'bg-blue-50',
+    borderColor: 'border-blue-200',
     details: [
       'Maps credit rating (AAA→B) to risk band (A/B/C)',
       'Calculates Expected Loss Rate (0.3% – 7.5%)',
       'Computes Delinquency Probability (1.5% – 34%)',
       'Derives Cost of Funds by industry segment',
-      'Scores Sector Risk, Collateral Quality, Vendor Relationship',
+      'Outputs confidence score and HITL flag',
     ],
     output: 'Risk Band + Confidence Score',
   },
   {
     id: 2,
-    name: 'Pricing Engine',
+    name: 'Market Pricing Agent',
     shortName: 'Price',
     Icon: PriceIcon,
-    description: 'Margin and rate calculation',
+    description: 'Rules + Math',
+    executionType: 'Sequential',
+    usesLLM: false,
+    color: 'emerald',
+    gradientFrom: 'from-emerald-500',
+    gradientTo: 'to-emerald-600',
+    bgLight: 'bg-emerald-50',
+    borderColor: 'border-emerald-200',
     details: [
       'Buy Rate = Cost of Funds + (Expected Loss × 2)',
       'Base Margin: A=190bps, B=155bps, C=100bps',
@@ -64,50 +104,126 @@ const PIPELINE_STEPS = [
   },
   {
     id: 3,
-    name: 'Scenario Generator',
+    name: 'Scenario Optimizer Agent',
     shortName: 'Scenarios',
     Icon: ScenarioIcon,
-    description: 'Alternative deal structures',
+    description: 'Parallel LLM (Bedrock)',
+    executionType: 'Parallel',
+    usesLLM: true,
+    condition: 'Structured deals only',
+    color: 'amber',
+    gradientFrom: 'from-amber-500',
+    gradientTo: 'to-orange-500',
+    bgLight: 'bg-amber-50',
+    borderColor: 'border-amber-200',
     details: [
-      'Conservative: Lower advance, higher residual',
-      'Balanced: Optimized risk/return trade-off',
-      'Aggressive: Higher advance, lower residual',
-      'Custom: User-defined parameters',
-      'Only triggered for Structured deal types',
+      'Evaluates 4 financing structures simultaneously',
+      'Uses asyncio.gather() for parallel execution',
+      'Conservative, Balanced, Aggressive, Custom',
+      'Recalculates ROA/NIM for each structure',
+      'Marks optimal structure with is_recommended',
     ],
-    output: '4 Alternative Structures',
+    output: '4 Parallel Evaluations',
   },
   {
     id: 4,
-    name: 'Insight Agent',
+    name: 'Compliance & Policy Agent',
+    shortName: 'Compliance',
+    Icon: ShieldCheckIcon,
+    description: 'Sequential LLM (Bedrock)',
+    executionType: 'Sequential',
+    usesLLM: true,
+    color: 'purple',
+    gradientFrom: 'from-purple-500',
+    gradientTo: 'to-purple-600',
+    bgLight: 'bg-purple-50',
+    borderColor: 'border-purple-200',
+    details: [
+      'Checks advance rate cap (max 90%)',
+      'Validates margin floors by risk band',
+      'Enforces expected loss limit (max 8%)',
+      'Flags sector concentration risks',
+      'Returns PASS / WARN / BLOCK status',
+    ],
+    output: 'Policy Status + Findings',
+  },
+  {
+    id: 5,
+    name: 'Insight & Narrative Agent',
     shortName: 'Insight',
     Icon: InsightIcon,
-    description: 'Bedrock Claude generates narratives',
+    description: 'Sequential LLM (Bedrock)',
+    executionType: 'Sequential',
+    usesLLM: true,
+    color: 'cyan',
+    gradientFrom: 'from-cyan-500',
+    gradientTo: 'to-cyan-600',
+    bgLight: 'bg-cyan-50',
+    borderColor: 'border-cyan-200',
     details: [
       'Pricing Rationale: Explains rate justification',
       'Risk Summary: Synthesizes risk factors',
-      'Negotiation Points: Key talking points for sales',
+      'Negotiation Points: 3 dealer-facing talking points',
       'Term Sheet Language: Formal proposal text',
-      'Uses full deal context for reasoning',
+      'Must acknowledge any compliance WARNs',
     ],
     output: 'AI-Generated Narratives',
   },
   {
-    id: 5,
-    name: 'HITL Agent',
+    id: 6,
+    name: 'HITL Escalation Agent',
     shortName: 'HITL',
     Icon: HITLIcon,
-    description: 'Human-in-the-loop decision',
+    description: 'Conditional LLM (Bedrock)',
+    executionType: 'Conditional',
+    usesLLM: true,
+    condition: 'Only if confidence < 85%',
+    color: 'rose',
+    gradientFrom: 'from-rose-500',
+    gradientTo: 'to-pink-500',
+    bgLight: 'bg-rose-50',
+    borderColor: 'border-rose-200',
     details: [
-      '≥85% Confidence → NONE (Auto-Approved)',
-      '70-85% Confidence → SOFT (Review Suggested)',
-      '<70% Confidence → HARD (Approval Required)',
-      'Generates defensible flag reasoning',
-      'Only invokes Bedrock if flag ≠ NONE',
+      '≥85% Confidence → SKIPPED (Auto-Approved)',
+      '70-85% Confidence → SOFT (Senior Analyst)',
+      '<70% Confidence → HARD (Risk Committee)',
+      'Generates formal analyst escalation brief',
+      'Specifies primary risk driver and action',
     ],
-    output: 'HITL Flag + Reason',
+    output: 'Escalation Brief + Level',
   },
 ];
+
+const ExecutionBadge = ({ type, condition }: { type: ExecutionType; condition?: string }) => {
+  const styles = {
+    Sequential: 'bg-gradient-to-r from-slate-500 to-slate-600 text-white',
+    Parallel: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white',
+    Conditional: 'bg-gradient-to-r from-rose-500 to-pink-500 text-white',
+  };
+
+  const labels = {
+    Sequential: 'Sequential',
+    Parallel: '⚡ Parallel',
+    Conditional: '⚡ Conditional',
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-sm ${styles[type]}`}>
+        {labels[type]}
+      </span>
+      {condition && (
+        <span className="text-[9px] text-gray-400 text-center">{condition}</span>
+      )}
+    </div>
+  );
+};
+
+const LLMBadge = ({ usesLLM }: { usesLLM: boolean }) => (
+  <span className={`text-[10px] font-medium px-2 py-0.5 rounded shadow-sm ${usesLLM ? 'bg-gradient-to-r from-purple-500 to-violet-500 text-white' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'}`}>
+    {usesLLM ? 'Bedrock LLM' : 'ML / Math'}
+  </span>
+);
 
 export default function PipelineDiagram() {
   const [activeStep, setActiveStep] = useState<number | null>(null);
@@ -115,21 +231,35 @@ export default function PipelineDiagram() {
   return (
     <section className="py-12">
       <div className="text-center mb-8">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">Agentic Pipeline</h2>
-        <p className="text-gray-500">Five intelligent agents work in sequence to evaluate every deal</p>
+        <h2 className="text-2xl font-semibold text-gray-900 mb-2">6-Agent Pipeline</h2>
+        <p className="text-gray-500">Six intelligent agents orchestrate every deal evaluation</p>
+        <div className="flex justify-center gap-4 mt-4">
+          <span className="text-xs text-gray-500 flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600" /> 2 ML/Math
+          </span>
+          <span className="text-xs text-gray-500 flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-purple-500 to-violet-500" /> 4 Bedrock LLM
+          </span>
+          <span className="text-xs text-gray-500 flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-amber-500 to-orange-500" /> 1 Parallel
+          </span>
+          <span className="text-xs text-gray-500 flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-rose-500 to-pink-500" /> 1 Conditional
+          </span>
+        </div>
       </div>
 
       {/* Pipeline visualization */}
-      <div className="relative bg-white rounded-2xl border border-gray-200 p-8">
-        {/* Pipeline steps */}
-        <div className="relative flex items-center justify-between gap-2 md:gap-4">
-          {PIPELINE_STEPS.map((step, idx) => (
-            <React.Fragment key={step.id}>
+      <div className="relative bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl border border-slate-200 p-8">
+        {/* Pipeline steps - 2 rows of 3 for better layout */}
+        <div className="grid grid-cols-3 gap-4 md:gap-6">
+          {PIPELINE_STEPS.map((step) => (
+            <div key={step.id} className="relative">
               {/* Step card */}
               <div
                 onClick={() => setActiveStep(activeStep === step.id ? null : step.id)}
                 className={`
-                  relative flex-1 min-w-0 cursor-pointer transition-all duration-200
+                  cursor-pointer transition-all duration-200
                   ${activeStep === step.id ? 'scale-105 z-10' : 'hover:scale-102'}
                 `}
               >
@@ -137,41 +267,33 @@ export default function PipelineDiagram() {
                   className={`
                     relative rounded-xl border-2 p-4 transition-all duration-200
                     ${activeStep === step.id 
-                      ? 'border-gray-900 bg-gray-900 shadow-lg' 
-                      : 'border-gray-200 bg-white hover:border-gray-400 hover:shadow-md'}
+                      ? `${step.borderColor} ${step.bgLight} shadow-lg` 
+                      : `border-gray-200 bg-white hover:${step.borderColor} hover:shadow-md`}
                   `}
                 >
                   {/* Step number badge */}
-                  <div className={`absolute -top-3 -left-3 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shadow-md ${activeStep === step.id ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'}`}>
+                  <div className={`absolute -top-3 -left-3 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shadow-md bg-gradient-to-br ${step.gradientFrom} ${step.gradientTo} text-white`}>
                     {step.id}
                   </div>
 
                   {/* Icon */}
-                  <div className={`flex justify-center mb-2 ${activeStep === step.id ? 'text-white' : 'text-gray-700'}`}>
+                  <div className={`flex justify-center mb-2 ${activeStep === step.id ? `text-${step.color}-600` : 'text-gray-700'}`}>
                     <step.Icon />
                   </div>
 
                   {/* Name */}
-                  <h3 className={`text-xs md:text-sm font-semibold text-center truncate ${activeStep === step.id ? 'text-white' : 'text-gray-900'}`}>
+                  <h3 className={`text-xs md:text-sm font-semibold text-center truncate mb-2 ${activeStep === step.id ? `text-${step.color}-700` : 'text-gray-900'}`}>
                     <span className="hidden md:inline">{step.name}</span>
                     <span className="md:hidden">{step.shortName}</span>
                   </h3>
 
-                  {/* Click indicator */}
-                  <div className={`text-[10px] text-center mt-1 ${activeStep === step.id ? 'text-gray-400' : 'text-gray-400'}`}>click for details</div>
+                  {/* Execution Badge */}
+                  <div className="flex justify-center">
+                    <ExecutionBadge type={step.executionType} condition={step.condition} />
+                  </div>
                 </div>
               </div>
-
-              {/* Connector arrow */}
-              {idx < PIPELINE_STEPS.length - 1 && (
-                <div className="flex-shrink-0 hidden sm:flex items-center">
-                  <div className="w-8 md:w-12 h-px bg-gray-300" />
-                  <svg className="w-3 h-3 text-gray-400 -ml-1" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-              )}
-            </React.Fragment>
+            </div>
           ))}
         </div>
 
@@ -181,14 +303,18 @@ export default function PipelineDiagram() {
             {PIPELINE_STEPS.filter(s => s.id === activeStep).map(step => (
               <div
                 key={step.id}
-                className="rounded-xl border border-gray-200 bg-gray-50 p-6"
+                className={`rounded-xl border ${step.borderColor} ${step.bgLight} p-6`}
               >
                 <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-gray-900 text-white flex items-center justify-center shadow-md">
+                  <div className={`flex-shrink-0 w-14 h-14 rounded-xl bg-gradient-to-br ${step.gradientFrom} ${step.gradientTo} text-white flex items-center justify-center shadow-md`}>
                     <step.Icon />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-lg font-semibold text-gray-900 mb-1">{step.name}</h4>
+                    <div className="flex items-center gap-3 mb-1">
+                      <h4 className="text-lg font-semibold text-gray-900">{step.name}</h4>
+                      <LLMBadge usesLLM={step.usesLLM} />
+                      <ExecutionBadge type={step.executionType} />
+                    </div>
                     <p className="text-sm text-gray-500 mb-3">{step.description}</p>
                     
                     <div className="grid md:grid-cols-2 gap-4">
@@ -197,7 +323,7 @@ export default function PipelineDiagram() {
                         <ul className="space-y-1.5">
                           {step.details.map((detail, i) => (
                             <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
-                              <span className="text-gray-400 mt-0.5">→</span>
+                              <span className={`text-${step.color}-500 mt-0.5`}>→</span>
                               {detail}
                             </li>
                           ))}
@@ -205,9 +331,12 @@ export default function PipelineDiagram() {
                       </div>
                       <div className="md:text-right">
                         <h5 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Output</h5>
-                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-900 text-white font-medium shadow-md">
+                        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r ${step.gradientFrom} ${step.gradientTo} text-white font-medium shadow-md`}>
                           {step.output}
                         </div>
+                        {step.condition && (
+                          <p className="text-xs text-gray-500 mt-2 italic">{step.condition}</p>
+                        )}
                       </div>
                     </div>
                   </div>

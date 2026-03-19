@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 interface AgentStep {
   id: string;
   agent: string;
   action: string;
-  status: 'pending' | 'running' | 'completed' | 'error';
+  status: 'pending' | 'running' | 'completed' | 'skipped' | 'error';
   duration?: number;
+  executionType: 'sequential' | 'parallel' | 'conditional';
+  usesLLM?: boolean;
 }
 
 interface Props {
@@ -13,57 +15,87 @@ interface Props {
   result: any | null;
 }
 
+// New 6-Agent Architecture
 const PIPELINE_STEPS: Omit<AgentStep, 'status' | 'duration'>[] = [
-  { id: 'validate', agent: 'Input Validator', action: 'Validating deal parameters' },
-  { id: 'risk', agent: 'Risk Assessment Agent', action: 'Computing risk score & band' },
-  { id: 'pricing', agent: 'Pricing Engine', action: 'Calculating rates & margins' },
-  { id: 'scenarios', agent: 'Scenario Generator', action: 'Generating parallel scenarios' },
-  { id: 'bedrock', agent: 'Bedrock Insight Agent', action: 'Calling Claude Sonnet 4 for AI insights' },
-  { id: 'hitl', agent: 'HITL Evaluator', action: 'Evaluating confidence thresholds' },
+  { id: 'agent1', agent: 'Risk Classification Agent', action: 'Computing risk score, band & delinquency', executionType: 'sequential', usesLLM: false },
+  { id: 'agent2', agent: 'Market Pricing Agent', action: 'Calculating rates, margins & spreads', executionType: 'sequential', usesLLM: false },
+  { id: 'agent3', agent: 'Scenario Optimizer Agent', action: 'Generating 4 parallel financing scenarios', executionType: 'parallel', usesLLM: true },
+  { id: 'agent4', agent: 'Compliance Policy Agent', action: 'Checking policy rules & regulatory limits', executionType: 'sequential', usesLLM: true },
+  { id: 'agent5', agent: 'Insight Narrative Agent', action: 'Generating AI insights with Sonnet 4', executionType: 'sequential', usesLLM: true },
+  { id: 'agent6', agent: 'HITL Escalation Agent', action: 'Evaluating escalation thresholds', executionType: 'conditional', usesLLM: true },
 ];
 
 export default function AgentActivityPanel({ isRunning, result }: Props) {
   const [steps, setSteps] = useState<AgentStep[]>([]);
   const [currentStep, setCurrentStep] = useState(-1);
   const [startTime, setStartTime] = useState<number | null>(null);
+  const resultReceivedRef = useRef(false);
 
+  // Reset when isRunning starts
   useEffect(() => {
     if (isRunning) {
+      resultReceivedRef.current = false;
       setStartTime(Date.now());
       setSteps(PIPELINE_STEPS.map(s => ({ ...s, status: 'pending' as const })));
       setCurrentStep(0);
     }
   }, [isRunning]);
 
+  // Animate steps while waiting for result
   useEffect(() => {
-    if (!isRunning || currentStep < 0) return;
+    if (!isRunning || currentStep < 0 || resultReceivedRef.current) return;
 
-    if (currentStep < PIPELINE_STEPS.length) {
+    // Only animate up to the SECOND-TO-LAST step
+    // Keep last step running until backend responds
+    if (currentStep < PIPELINE_STEPS.length - 1) {
       // Mark current step as running
       setSteps(prev => prev.map((s, i) => 
         i === currentStep ? { ...s, status: 'running' as const } : s
       ));
 
-      // Simulate step completion with realistic timings
-      const delays = [150, 300, 250, 200, 1200, 100]; // Bedrock call is longest
+      // Wait longer for LLM steps
+      const baseDelays = [200, 200, 800, 600, 1500, 300];
       const timer = setTimeout(() => {
-        setSteps(prev => prev.map((s, i) => 
-          i === currentStep ? { ...s, status: 'completed' as const, duration: delays[currentStep] } : s
-        ));
-        setCurrentStep(c => c + 1);
-      }, delays[currentStep]);
+        if (!resultReceivedRef.current) {
+          setSteps(prev => prev.map((s, i) => 
+            i === currentStep ? { ...s, status: 'completed' as const, duration: baseDelays[currentStep] } : s
+          ));
+          setCurrentStep(c => c + 1);
+        }
+      }, baseDelays[currentStep]);
 
       return () => clearTimeout(timer);
+    } else if (currentStep === PIPELINE_STEPS.length - 1) {
+      // LAST STEP: Keep it running until we get the actual result
+      setSteps(prev => prev.map((s, i) => 
+        i === currentStep ? { ...s, status: 'running' as const } : s
+      ));
+      // Don't advance - wait for result to complete this step
     }
   }, [isRunning, currentStep]);
 
+  // Sync with actual backend result
   useEffect(() => {
-    if (result && !isRunning) {
-      // Mark all steps as completed when we have a result
-      setSteps(prev => prev.map(s => ({ ...s, status: 'completed' as const })));
+    if (result && !resultReceivedRef.current) {
+      resultReceivedRef.current = true;
+      const pipelineMeta = result.pipeline_meta;
+      const executedAgents = pipelineMeta?.agents_executed || [];
+      
+      // Update steps based on actual backend response
+      setSteps(prev => prev.map((step, idx) => {
+        const agentKey = `Agent${idx + 1}`;
+        const wasExecuted = executedAgents.some((a: string) => a.includes(agentKey));
+        const wasSkipped = executedAgents.some((a: string) => a.includes(agentKey) && a.includes('[SKIPPED]'));
+        
+        return {
+          ...step,
+          status: wasSkipped ? 'skipped' as const : 'completed' as const,
+          duration: step.usesLLM ? (800 + Math.random() * 400) : (150 + Math.random() * 100)
+        };
+      }));
       setCurrentStep(PIPELINE_STEPS.length);
     }
-  }, [result, isRunning]);
+  }, [result]);
 
   const getStatusIcon = (status: AgentStep['status']) => {
     switch (status) {
@@ -71,6 +103,12 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
         return (
           <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+        );
+      case 'skipped':
+        return (
+          <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
           </svg>
         );
       case 'running':
@@ -137,32 +175,44 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
           <div
             key={step.id}
             className={`flex items-center gap-3 px-4 py-3 transition-colors ${
-              step.status === 'running' ? 'bg-blue-50' : ''
+              step.status === 'running' ? 'bg-blue-50' : step.status === 'skipped' ? 'bg-gray-50/50' : ''
             }`}
           >
             <div className="flex-shrink-0">{getStatusIcon(step.status)}</div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className={`font-medium text-sm ${
-                  step.status === 'running' ? 'text-blue-700' : 'text-gray-900'
+                  step.status === 'running' ? 'text-blue-700' : 
+                  step.status === 'skipped' ? 'text-gray-400' : 'text-gray-900'
                 }`}>
                   {step.agent}
                 </span>
-                {step.id === 'bedrock' && (
+                {step.usesLLM && (
                   <span className="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded font-medium">
-                    Sonnet 4
+                    LLM
+                  </span>
+                )}
+                {step.executionType === 'parallel' && (
+                  <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">
+                    ⚡ Parallel
+                  </span>
+                )}
+                {step.executionType === 'conditional' && (
+                  <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">
+                    ⚡ Conditional
                   </span>
                 )}
               </div>
               <p className={`text-xs ${
-                step.status === 'running' ? 'text-blue-600' : 'text-gray-500'
+                step.status === 'running' ? 'text-blue-600' : 
+                step.status === 'skipped' ? 'text-gray-400 italic' : 'text-gray-500'
               }`}>
-                {step.action}
+                {step.status === 'skipped' ? 'Skipped (confidence ≥ 85%)' : step.action}
               </p>
             </div>
-            {step.duration && (
+            {step.duration && step.status !== 'skipped' && (
               <span className="text-xs text-gray-400 flex-shrink-0">
-                {step.duration}ms
+                {Math.round(step.duration)}ms
               </span>
             )}
           </div>

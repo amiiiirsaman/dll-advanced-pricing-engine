@@ -1,16 +1,23 @@
 """
-DLL Pricing Engine — Orchestrator Service
-==========================================
-Orchestrates the full agent pipeline:
-  Step 1: Risk Agent    (XGBoost mock — returns risk_band, EL, confidence)
-  Step 2: Pricing Agent (calculates buy_rate, margin, all_in_rate)
-  Step 3: Insight Agent (Bedrock → rationale, talking points, term sheet)
-  Step 4: HITL Agent    (Bedrock → flag reason, only if confidence < 85)
+DLL Pricing Engine — 6-Agent Orchestrator Service
+==================================================
+Orchestrates the full 6-agent pipeline:
+  Agent 1: Risk Classification   → XGBoost mock (sequential, deterministic)
+  Agent 2: Market Pricing        → Math/rules (sequential, deterministic)
+  Agent 3: Scenario Optimizer    → PARALLEL LLM (4 concurrent Bedrock calls)
+  Agent 4: Compliance & Policy   → Sequential LLM (checks DLL policy constraints)
+  Agent 5: Insight & Narrative   → Sequential LLM (generates analyst/dealer language)
+  Agent 6: HITL Escalation       → Conditional LLM (only if confidence < 85%)
 """
 import random
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from app.core.config import settings
-from app.services.bedrock_agent import BedrockAgentService
+from app.services.bedrock_agent import (
+    run_parallel_scenario_optimizer,
+    run_compliance_policy_agent,
+    run_insight_narrative_agent,
+    run_hitl_escalation_agent,
+)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # STEP 1: RISK AGENT (XGBoost mock — replace with real model in production)
@@ -130,14 +137,24 @@ def build_scenarios(risk: Dict[str, Any], pricing: Dict[str, Any], deal_size: fl
     ]
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FULL ORCHESTRATOR
+# 6-AGENT ORCHESTRATOR
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def evaluate_deal(payload: Dict[str, Any], db_context: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Full agent pipeline:
-      Risk → Pricing → Scenarios (if Structured) → BedrockInsight → BedrockHITL
+    Full 6-agent pipeline orchestrator:
+      Agent 1: Risk Classification (XGBoost mock) — Sequential
+      Agent 2: Market Pricing (math/rules) — Sequential
+      Agent 3: Scenario Optimizer (Bedrock) — PARALLEL (4 concurrent)
+      Agent 4: Compliance & Policy (Bedrock) — Sequential
+      Agent 5: Insight & Narrative (Bedrock) — Sequential
+      Agent 6: HITL Escalation (Bedrock) — Conditional (only if conf < 85%)
     """
+    # Track pipeline execution
+    agents_executed: List[str] = []
+    parallel_agents: List[str] = []
+    conditional_agents_triggered: List[str] = []
+    
     credit  = db_context["customer"]["credit_rating"]
     segment = db_context["dealer"]["segment"]
     tier    = db_context["dealer"]["tier"]
@@ -145,19 +162,22 @@ async def evaluate_deal(payload: Dict[str, Any], db_context: Dict[str, Any]) -> 
     term    = int(payload["term_months"])
     d_type  = payload["deal_type"]
 
-    # Step 1: Risk
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 1: Risk Classification (XGBoost mock) — Sequential
+    # ─────────────────────────────────────────────────────────────────────────
     risk = run_risk_model(credit, segment, tier, size, term)
     risk["confidence_score"] = payload.get("override_confidence", risk["confidence_score"])
+    agents_executed.append("Agent1/RiskClassification")
 
-    # Step 2: Pricing
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 2: Market Pricing (math/rules) — Sequential
+    # ─────────────────────────────────────────────────────────────────────────
     pricing = calculate_pricing(risk, tier, size, term)
     pricing["confidence_score"] = risk["confidence_score"]
     pricing["hitl_flag"] = risk["hitl_flag"]
+    agents_executed.append("Agent2/MarketPricing")
 
-    # Step 3: Scenarios (Structured only)
-    scenarios = build_scenarios(risk, pricing, size, term) if d_type == "Structured" else []
-
-    # Build deal context for Bedrock
+    # Build deal context for LLM agents
     deal_ctx = {
         "deal_id":       payload.get("deal_id", "NEW"),
         "dealer_name":   db_context["dealer"]["name"],
@@ -174,18 +194,70 @@ async def evaluate_deal(payload: Dict[str, Any], db_context: Dict[str, Any]) -> 
         "residual_value": payload.get("residual_value", 0.25),
     }
 
-    # Step 4: Bedrock Insight Agent
-    insights = await BedrockAgentService.generate_insights(deal_ctx, risk, pricing, scenarios)
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 3: Scenario Optimizer (Bedrock) — PARALLEL (Structured deals only)
+    # ─────────────────────────────────────────────────────────────────────────
+    scenarios: List[Dict] = []
+    if d_type == "Structured":
+        scenarios = await run_parallel_scenario_optimizer(risk, pricing, deal_ctx)
+        agents_executed.append("Agent3/ScenarioOptimizer")
+        parallel_agents.extend([
+            "Agent3/Scenario[Conservative]",
+            "Agent3/Scenario[Balanced]",
+            "Agent3/Scenario[Aggressive]",
+            "Agent3/Scenario[Custom]",
+        ])
+    else:
+        # Flow deals skip scenario optimization
+        agents_executed.append("Agent3/ScenarioOptimizer[SKIPPED]")
 
-    # Step 5: Bedrock HITL Agent (conditional)
-    hitl_reason = await BedrockAgentService.generate_hitl_reason(deal_ctx, risk, pricing)
-    if hitl_reason:
-        pricing["hitl_flag_reason"] = hitl_reason
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 4: Compliance & Policy (Bedrock) — Sequential
+    # ─────────────────────────────────────────────────────────────────────────
+    compliance = await run_compliance_policy_agent(risk, pricing, deal_ctx, scenarios)
+    agents_executed.append("Agent4/CompliancePolicy")
+    
+    # If compliance returns BLOCK, override HITL flag to HARD
+    if compliance.get("policy_status") == "BLOCK":
+        pricing["hitl_flag"] = "HARD"
+        risk["hitl_flag"] = "HARD"
 
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 5: Insight & Narrative (Bedrock) — Sequential (needs compliance)
+    # ─────────────────────────────────────────────────────────────────────────
+    insights = await run_insight_narrative_agent(deal_ctx, risk, pricing, compliance, scenarios)
+    agents_executed.append("Agent5/InsightNarrative")
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # AGENT 6: HITL Escalation (Bedrock) — Conditional (only if conf < 85%)
+    # ─────────────────────────────────────────────────────────────────────────
+    hitl_detail: Dict[str, Any] = {}
+    if risk["confidence_score"] < settings.HITL_SOFT_THRESHOLD:
+        hitl_detail = await run_hitl_escalation_agent(deal_ctx, risk, pricing, compliance, insights)
+        agents_executed.append("Agent6/HITLEscalation")
+        conditional_agents_triggered.append("Agent6/HITLEscalation")
+        # Copy hitl_flag_reason to pricing for backward compatibility
+        if hitl_detail.get("hitl_flag_reason"):
+            pricing["hitl_flag_reason"] = hitl_detail["hitl_flag_reason"]
+    else:
+        agents_executed.append("Agent6/HITLEscalation[SKIPPED]")
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # ASSEMBLE FINAL RESPONSE
+    # ─────────────────────────────────────────────────────────────────────────
     return {
         "deal_context":  deal_ctx,
         "risk":          risk,
         "pricing":       pricing,
         "scenarios":     scenarios,
+        "compliance":    compliance,
         "ai_insights":   insights,
+        "hitl_detail":   hitl_detail,
+        "pipeline_meta": {
+            "agents_executed": agents_executed,
+            "parallel_agents": parallel_agents,
+            "conditional_agents_triggered": conditional_agents_triggered,
+            "total_agents": 6,
+            "llm_agents": 4,  # Agents 3, 4, 5, 6 use Bedrock
+        },
     }

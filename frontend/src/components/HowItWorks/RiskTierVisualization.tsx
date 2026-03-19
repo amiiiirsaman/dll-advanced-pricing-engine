@@ -13,6 +13,13 @@ const RISK_BANDS = [
     },
     description: 'Investment-grade credits with minimal default risk. Eligible for auto-approval at competitive rates.',
     width: 100,
+    color: 'emerald',
+    gradientFrom: 'from-emerald-500',
+    gradientTo: 'to-green-500',
+    bgLight: 'bg-emerald-50',
+    borderColor: 'border-emerald-200',
+    textColor: 'text-emerald-600',
+    barColor: 'bg-emerald-400',
   },
   {
     band: 'B',
@@ -26,6 +33,13 @@ const RISK_BANDS = [
     },
     description: 'Borderline investment-grade. May trigger soft HITL review for deal size or term outliers.',
     width: 75,
+    color: 'amber',
+    gradientFrom: 'from-amber-500',
+    gradientTo: 'to-yellow-500',
+    bgLight: 'bg-amber-50',
+    borderColor: 'border-amber-200',
+    textColor: 'text-amber-600',
+    barColor: 'bg-amber-400',
   },
   {
     band: 'C',
@@ -39,20 +53,28 @@ const RISK_BANDS = [
     },
     description: 'Sub-investment grade. Typically requires hard HITL approval and enhanced collateral terms.',
     width: 50,
+    color: 'rose',
+    gradientFrom: 'from-rose-500',
+    gradientTo: 'to-red-500',
+    bgLight: 'bg-rose-50',
+    borderColor: 'border-rose-200',
+    textColor: 'text-rose-600',
+    barColor: 'bg-rose-400',
   },
 ];
 
 const CREDIT_MAPPING = [
-  { rating: 'AAA', band: 'A', el: '0.30%', conf: 95 },
-  { rating: 'AA', band: 'A', el: '0.50%', conf: 93 },
-  { rating: 'A', band: 'A', el: '1.00%', conf: 90 },
-  { rating: 'BBB', band: 'B', el: '2.20%', conf: 80 },
-  { rating: 'BB', band: 'C', el: '4.80%', conf: 62 },
-  { rating: 'B', band: 'C', el: '7.50%', conf: 50 },
+  { rating: 'AAA', band: 'A', el: '0.30%', conf: 95, color: 'emerald' },
+  { rating: 'AA', band: 'A', el: '0.50%', conf: 93, color: 'emerald' },
+  { rating: 'A', band: 'A', el: '1.00%', conf: 90, color: 'emerald' },
+  { rating: 'BBB', band: 'B', el: '2.20%', conf: 80, color: 'amber' },
+  { rating: 'BB', band: 'C', el: '4.80%', conf: 62, color: 'rose' },
+  { rating: 'B', band: 'C', el: '7.50%', conf: 50, color: 'rose' },
 ];
 
 export default function RiskTierVisualization() {
   const [activeBand, setActiveBand] = useState<string | null>(null);
+  const getActiveBandData = () => RISK_BANDS.find(b => b.band === activeBand);
 
   return (
     <section className="py-12">
@@ -73,25 +95,25 @@ export default function RiskTierVisualization() {
                 onClick={() => setActiveBand(activeBand === band.band ? null : band.band)}
                 className={`
                   cursor-pointer transition-all duration-200 rounded-lg p-4
-                  ${activeBand === band.band ? 'bg-gray-900 shadow-md' : 'hover:bg-gray-50 border border-transparent hover:border-gray-200'}
+                  ${activeBand === band.band ? `${band.bgLight} ${band.borderColor} border shadow-md` : `hover:${band.bgLight} border border-transparent hover:${band.borderColor}`}
                 `}
               >
                 <div className="flex items-center gap-4 mb-2">
                   {/* Band badge */}
-                  <div className={`w-10 h-10 rounded-lg font-bold text-lg flex items-center justify-center ${activeBand === band.band ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'}`}>
+                  <div className={`w-10 h-10 rounded-lg font-bold text-lg flex items-center justify-center bg-gradient-to-br ${band.gradientFrom} ${band.gradientTo} text-white shadow-md`}>
                     {band.band}
                   </div>
                   
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-1">
-                      <span className={`font-semibold ${activeBand === band.band ? 'text-white' : 'text-gray-900'}`}>{band.label}</span>
-                      <span className={`text-xs ${activeBand === band.band ? 'text-gray-400' : 'text-gray-500'}`}>{band.ratings.join(', ')}</span>
+                      <span className={`font-semibold ${activeBand === band.band ? band.textColor : 'text-gray-900'}`}>{band.label}</span>
+                      <span className={`text-xs ${activeBand === band.band ? band.textColor : 'text-gray-500'}`}>{band.ratings.join(', ')}</span>
                     </div>
                     
                     {/* Progress bar */}
-                    <div className={`h-2 rounded-full overflow-hidden ${activeBand === band.band ? 'bg-gray-700' : 'bg-gray-100'}`}>
+                    <div className={`h-2 rounded-full overflow-hidden ${activeBand === band.band ? `${band.bgLight}` : 'bg-gray-100'}`}>
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${activeBand === band.band ? 'bg-white' : 'bg-gray-400'}`}
+                        className={`h-full rounded-full transition-all duration-500 ${band.barColor}`}
                         style={{ width: `${band.width}%` }}
                       />
                     </div>
@@ -100,24 +122,24 @@ export default function RiskTierVisualization() {
 
                 {/* Expanded details */}
                 {activeBand === band.band && (
-                  <div className="mt-4 pt-4 border-t border-gray-700 animate-slide-up">
-                    <p className="text-sm text-gray-300 mb-4">{band.description}</p>
+                  <div className={`mt-4 pt-4 border-t ${band.borderColor} animate-slide-up`}>
+                    <p className="text-sm text-gray-600 mb-4">{band.description}</p>
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-gray-800 rounded-lg p-3">
-                        <div className="text-xs text-gray-400 mb-1">Expected Loss</div>
-                        <div className="font-semibold text-white">{band.metrics.expectedLoss}</div>
+                      <div className={`${band.bgLight} rounded-lg p-3 border ${band.borderColor}`}>
+                        <div className="text-xs text-gray-500 mb-1">Expected Loss</div>
+                        <div className={`font-semibold ${band.textColor}`}>{band.metrics.expectedLoss}</div>
                       </div>
-                      <div className="bg-gray-800 rounded-lg p-3">
-                        <div className="text-xs text-gray-400 mb-1">Delinquency Prob.</div>
-                        <div className="font-semibold text-white">{band.metrics.delinquency}</div>
+                      <div className={`${band.bgLight} rounded-lg p-3 border ${band.borderColor}`}>
+                        <div className="text-xs text-gray-500 mb-1">Delinquency Prob.</div>
+                        <div className={`font-semibold ${band.textColor}`}>{band.metrics.delinquency}</div>
                       </div>
-                      <div className="bg-gray-800 rounded-lg p-3">
-                        <div className="text-xs text-gray-400 mb-1">Base Margin</div>
-                        <div className="font-semibold text-white">{band.metrics.baseMargin}</div>
+                      <div className={`${band.bgLight} rounded-lg p-3 border ${band.borderColor}`}>
+                        <div className="text-xs text-gray-500 mb-1">Base Margin</div>
+                        <div className={`font-semibold ${band.textColor}`}>{band.metrics.baseMargin}</div>
                       </div>
-                      <div className="bg-gray-800 rounded-lg p-3">
-                        <div className="text-xs text-gray-400 mb-1">Base Confidence</div>
-                        <div className="font-semibold text-white">{band.metrics.baseConfidence}</div>
+                      <div className={`${band.bgLight} rounded-lg p-3 border ${band.borderColor}`}>
+                        <div className="text-xs text-gray-500 mb-1">Base Confidence</div>
+                        <div className={`font-semibold ${band.textColor}`}>{band.metrics.baseConfidence}</div>
                       </div>
                     </div>
                   </div>
@@ -142,35 +164,38 @@ export default function RiskTierVisualization() {
                 </tr>
               </thead>
               <tbody>
-                {CREDIT_MAPPING.map((row) => (
-                  <tr
-                    key={row.rating}
-                    className={`
-                      border-t border-gray-100 transition-colors cursor-pointer
-                      ${activeBand === row.band ? 'bg-gray-900 text-white' : 'hover:bg-gray-50'}
-                    `}
-                    onClick={() => setActiveBand(activeBand === row.band ? null : row.band)}
-                  >
-                    <td className={`px-4 py-3 font-mono font-semibold ${activeBand === row.band ? 'text-white' : 'text-gray-900'}`}>{row.rating}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex w-7 h-7 rounded-md text-xs font-bold items-center justify-center ${activeBand === row.band ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'}`}>
-                        {row.band}
-                      </span>
-                    </td>
-                    <td className={`px-4 py-3 text-right font-mono ${activeBand === row.band ? 'text-gray-300' : 'text-gray-600'}`}>{row.el}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <div className={`w-16 h-2 rounded-full overflow-hidden ${activeBand === row.band ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                          <div
-                            className={`h-full rounded-full ${activeBand === row.band ? 'bg-white' : 'bg-gray-400'}`}
-                            style={{ width: `${row.conf}%` }}
-                          />
+                {CREDIT_MAPPING.map((row) => {
+                  const bandData = RISK_BANDS.find(b => b.band === row.band);
+                  return (
+                    <tr
+                      key={row.rating}
+                      className={`
+                        border-t border-gray-100 transition-colors cursor-pointer
+                        ${activeBand === row.band ? `${bandData?.bgLight}` : 'hover:bg-gray-50'}
+                      `}
+                      onClick={() => setActiveBand(activeBand === row.band ? null : row.band)}
+                    >
+                      <td className={`px-4 py-3 font-mono font-semibold ${activeBand === row.band ? bandData?.textColor : 'text-gray-900'}`}>{row.rating}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-flex w-7 h-7 rounded-md text-xs font-bold items-center justify-center bg-gradient-to-br ${bandData?.gradientFrom} ${bandData?.gradientTo} text-white shadow-sm`}>
+                          {row.band}
+                        </span>
+                      </td>
+                      <td className={`px-4 py-3 text-right font-mono ${activeBand === row.band ? bandData?.textColor : 'text-gray-600'}`}>{row.el}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className={`w-16 h-2 rounded-full overflow-hidden ${activeBand === row.band ? bandData?.bgLight : 'bg-gray-100'}`}>
+                            <div
+                              className={`h-full rounded-full ${bandData?.barColor}`}
+                              style={{ width: `${row.conf}%` }}
+                            />
+                          </div>
+                          <span className={`font-mono ${activeBand === row.band ? bandData?.textColor : 'text-gray-600'}`}>{row.conf}%</span>
                         </div>
-                        <span className={`font-mono ${activeBand === row.band ? 'text-gray-300' : 'text-gray-600'}`}>{row.conf}%</span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -182,7 +207,7 @@ export default function RiskTierVisualization() {
                 key={band.band}
                 className="flex items-center gap-2 text-xs text-gray-600"
               >
-                <div className="w-6 h-6 rounded bg-gray-900 text-white flex items-center justify-center text-[10px] font-bold">{band.band}</div>
+                <div className={`w-6 h-6 rounded bg-gradient-to-br ${band.gradientFrom} ${band.gradientTo} text-white flex items-center justify-center text-[10px] font-bold shadow-sm`}>{band.band}</div>
                 <span>{band.ratings.join('/')}</span>
               </div>
             ))}

@@ -139,10 +139,10 @@ User Input (Dealer + Customer + Equipment + Deal Terms)
         │                         → 4 structures: Conservative / Balanced / Aggressive / Custom
         │
         ▼
-[3b] Bedrock Insight Agent (Claude 3.5 Sonnet)
+[3b] Bedrock Insight Agent (Claude Sonnet 4)
     → pricing_rationale, risk_summary, negotiation_talking_pts, term_sheet_language
         │
-        ├─ (if confidence < 85%) ──▶ [4] Bedrock HITL Agent (Claude 3.5 Sonnet)
+        ├─ (if confidence < 85%) ──▶ [4] Bedrock HITL Agent (Claude Sonnet 4)
         │                               → hitl_flag_reason (specific, defensible)
         │
         ▼
@@ -169,7 +169,7 @@ These thresholds are configurable in `backend/.env` via `HITL_SOFT_THRESHOLD` an
 
 1. Set `DEMO_MODE=false` in `backend/.env`
 2. Add your `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION`
-3. Ensure your IAM role has `bedrock:InvokeModel` permission for `anthropic.claude-3-5-sonnet-20241022-v2:0`
+3. Ensure your IAM role has `bedrock:InvokeModel` permission for `us.anthropic.claude-sonnet-4-20250514-v1:0`
 4. In `bedrock_agent.py`, uncomment the `boto3` block and comment out the OpenAI proxy block
 
 ---

@@ -11,7 +11,7 @@ Covers: Agriculture, Construction, Healthcare, Technology,
         Transportation, Clean Energy, Office Equipment
 
 AI Insights and HITL Flag Reasons are NOT generated here.
-They are produced LIVE by AWS Bedrock (Claude 3.5 Sonnet)
+They are produced LIVE by AWS Bedrock (Claude Sonnet 4)
 when /api/v1/pricing/evaluate is called.
 
 Run:

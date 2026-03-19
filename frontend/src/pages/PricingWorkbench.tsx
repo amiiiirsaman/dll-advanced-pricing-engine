@@ -8,6 +8,7 @@ import ScenarioTable from '../components/Scenarios/ScenarioTable';
 import BedrockInsightsPanel from '../components/PricingResults/BedrockInsightsPanel';
 import HITLFlagBanner from '../components/HITLQueue/HITLFlagBanner';
 import AgentActivityPanel from '../components/AgentActivity/AgentActivityPanel';
+import CompliancePanel from '../components/PricingResults/CompliancePanel';
 
 export default function PricingWorkbench() {
   const [dealers, setDealers]     = useState<any[]>([]);
@@ -95,8 +96,18 @@ export default function PricingWorkbench() {
               {/* Pricing Metrics */}
               <PricingMetrics pricing={result.pricing} risk={result.risk} />
 
+              {/* Compliance Panel (Agent 4) */}
+              {result.compliance && (
+                <CompliancePanel compliance={result.compliance} />
+              )}
+
               {/* Pricing Spectrum */}
-              <PricingSpectrum allInRate={result.pricing.all_in_rate} riskBand={result.risk.risk_band} />
+              <PricingSpectrum 
+                allInRate={result.pricing.all_in_rate} 
+                riskBand={result.risk.risk_band}
+                dealSize={result.deal_context.deal_size as number}
+                termMonths={result.deal_context.term_months as number}
+              />
 
               {/* Scenarios (Structured deals only) */}
               {result.scenarios && result.scenarios.length > 0 && (
