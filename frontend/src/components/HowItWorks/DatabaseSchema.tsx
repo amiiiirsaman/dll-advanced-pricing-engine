@@ -2,66 +2,73 @@ import { useState } from 'react';
 
 const TABLES = [
   {
-    name: 'dealers',
-    description: 'Vendor/dealer partners with tier classifications',
-    columns: ['dealer_id', 'name', 'tier', 'segment', 'region', 'yrs_relationship', 'portfolio_volume_m'],
-    relations: ['deals'],
+    name: 'dim_dealer',
+    description: 'Dealer dimension with D&B enrichment (CET: Dim_Dealer)',
+    columns: ['dealer_number', 'dealer_name', 'tier', 'segment', 'region_name', 'product_code', 'yrs_relationship', 'portfolio_volume_m', 'duns_number', 'annual_sales_m'],
+    relations: ['fact_agreement'],
     tier: 'core',
   },
   {
-    name: 'customers',
-    description: 'End customers with credit profiles',
-    columns: ['customer_id', 'name', 'credit_rating', 'industry', 'annual_revenue_m', 'yrs_in_business'],
-    relations: ['deals'],
+    name: 'dim_party',
+    description: 'Customer/Party dimension with credit profile (CET: DIM_PARTY)',
+    columns: ['party_number', 'party_source_code', 'party_name', 'party_type_code', 'credit_rating', 'industry', 'annual_revenue_m', 'yrs_in_business', 'duns_number', 'paydex_score'],
+    relations: ['fact_agreement'],
     tier: 'core',
   },
   {
-    name: 'equipment_catalog',
-    description: 'Asset catalog with residual benchmarks',
-    columns: ['equip_id', 'name', 'manufacturer', 'asset_class', 'useful_life_yrs', 'residual_benchmark'],
-    relations: ['deals'],
+    name: 'dim_asset',
+    description: 'Asset catalog with serial tracking (CET: DIM_ASSET)',
+    columns: ['asset_number', 'asset_source_code', 'serial_number', 'model_number', 'manufacturer', 'asset_class', 'useful_life_yrs', 'residual_benchmark'],
+    relations: ['fact_agreement_line'],
     tier: 'core',
   },
   {
-    name: 'deals',
-    description: 'Central deal records linking all entities',
-    columns: ['deal_id', 'dealer_id', 'customer_id', 'equip_id', 'deal_size', 'term_months', 'deal_type', 'advance_rate', 'residual_value', 'deal_status'],
+    name: 'dim_vendor',
+    description: 'Global vendor dimension with D&B data (CET: Dim_Vendor)',
+    columns: ['local_vendor_id', 'local_vendor_name', 'vendor_name', 'global_vendor_name', 'duns_number', 'paydex_score'],
+    relations: ['fact_agreement'],
+    tier: 'core',
+  },
+  {
+    name: 'fact_agreement',
+    description: 'Central deal/agreement records (CET: FACT_AGREEMENT)',
+    columns: ['agreement_number', 'agreement_source_code', 'reporting_period', 'dim_party_key', 'dealer_number', 'local_vendor_id', 'net_principal_amount', 'term_months', 'deal_type', 'advance_rate', 'residual_value_amount', 'total_exposure_amount', 'lgd_percentage', 'deal_status'],
     relations: ['risk_profiles', 'pricing_outputs', 'scenarios', 'ai_insights', 'hitl_reviews'],
     tier: 'central',
   },
   {
     name: 'risk_profiles',
-    description: 'XGBoost risk model outputs per deal',
-    columns: ['risk_id', 'deal_id', 'risk_band', 'expected_loss_rate', 'delinquency_prob', 'cost_of_funds', 'sector_risk_score', 'collateral_quality', 'vendor_rel_score'],
+    description: 'XGBoost risk model outputs per agreement',
+    columns: ['risk_id', 'agreement_number', 'risk_band', 'expected_loss_rate', 'delinquency_prob', 'cost_of_funds_percentage', 'sector_risk_score', 'collateral_quality', 'vendor_rel_score'],
     relations: [],
     tier: 'output',
   },
   {
     name: 'pricing_outputs',
-    description: 'Calculated pricing and returns',
-    columns: ['pricing_id', 'deal_id', 'buy_rate', 'margin_bps', 'all_in_rate', 'projected_roa', 'projected_nim', 'confidence_score', 'hitl_flag'],
+    description: 'Calculated pricing and projected returns',
+    columns: ['pricing_id', 'agreement_number', 'buy_rate', 'margin_bps', 'all_in_rate', 'projected_roa', 'projected_nim', 'confidence_score', 'hitl_flag'],
     relations: ['ai_insights'],
     tier: 'output',
   },
   {
     name: 'scenarios',
-    description: 'Alternative deal structures (Structured deals only)',
-    columns: ['scenario_id', 'deal_id', 'label', 'advance_rate', 'residual_value', 'projected_roa', 'monthly_payment', 'is_recommended'],
+    description: 'Alternative deal structures (Structured deals >$1M)',
+    columns: ['scenario_id', 'agreement_number', 'label', 'advance_rate', 'residual_value_amount', 'projected_roa', 'monthly_payment', 'is_recommended'],
     relations: [],
     tier: 'output',
   },
   {
     name: 'ai_insights',
     description: 'Bedrock-generated narratives (populated LIVE)',
-    columns: ['insight_id', 'deal_id', 'pricing_id', 'pricing_rationale', 'risk_summary', 'negotiation_pts', 'term_sheet_language', 'bedrock_model_id'],
+    columns: ['insight_id', 'agreement_number', 'pricing_id', 'pricing_rationale', 'risk_summary', 'negotiation_pts', 'term_sheet_language', 'bedrock_model_id'],
     relations: [],
     tier: 'ai',
     live: true,
   },
   {
     name: 'hitl_reviews',
-    description: 'Human review decisions and overrides',
-    columns: ['review_id', 'deal_id', 'reviewer_id', 'decision', 'override_rate', 'comments', 'reviewed_at'],
+    description: 'Human-in-the-loop review decisions and overrides',
+    columns: ['review_id', 'agreement_number', 'analyst_id', 'action', 'override_reason', 'new_rate', 'reviewed_at'],
     relations: [],
     tier: 'ai',
     live: true,
@@ -81,8 +88,8 @@ export default function DatabaseSchema() {
   return (
     <section className="py-12">
       <div className="text-center mb-10">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">Database Schema</h2>
-        <p className="text-gray-500">Nine tables power the pricing engine with real-time AI integration</p>
+        <h2 className="text-2xl font-semibold text-gray-900 mb-2">CET Gold Layer Data Model</h2>
+        <p className="text-gray-500">Ten dimension and fact tables aligned with DLL's enterprise data architecture</p>
       </div>
 
       {/* Visual ERD */}

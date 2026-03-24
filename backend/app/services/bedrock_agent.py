@@ -1,13 +1,15 @@
 """
-DLL Advanced Pricing Engine — Bedrock Agent Service (6-Agent Architecture)
+DLL Advanced Pricing Engine — Bedrock Agent Service (8-Agent Architecture)
 ===========================================================================
-Six agents in execution order:
-  Agent 1: Risk Classification   → XGBoost mock (in pricing_engine.py)
-  Agent 2: Market Pricing        → Math/rules (in pricing_engine.py)
-  Agent 3: Scenario Optimizer    → PARALLEL LLM (4 concurrent calls via asyncio.gather)
-  Agent 4: Compliance & Policy   → Sequential LLM (checks DLL policy constraints)
-  Agent 5: Insight & Narrative   → Sequential LLM (generates analyst/dealer language)
-  Agent 6: HITL Escalation       → Conditional LLM (only if confidence < 85%)
+Eight agents in execution order:
+  Agent 1: Data Intelligence     → LLM (validates, cleanses, enriches deal data)
+  Agent 2: Risk Classification   → XGBoost mock (in pricing_engine.py)
+  Agent 3: Market Pricing        → Math/rules (in pricing_engine.py)
+  Agent 4: Scenario Optimizer    → PARALLEL LLM (4 concurrent calls via asyncio.gather)
+  Agent 5: Compliance & Policy   → Sequential LLM (checks DLL policy constraints)
+  Agent 6: Insight & Narrative   → Sequential LLM (generates analyst/dealer language)
+  Agent 7: HITL Escalation       → Conditional LLM (only if confidence < 85%)
+  Agent 8: Validator             → Sequential LLM (cross-checks output harmony, auto-corrects)
 
 In DEMO_MODE=true: uses OpenAI proxy (gpt-4.1-mini)
 In DEMO_MODE=false: uses AWS Bedrock (Claude Sonnet 4)
@@ -16,12 +18,43 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Dict, Any, List, Optional
 import boto3
 from openai import OpenAI
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AGENT 1: Data Intelligence Agent — System Prompt
+# ─────────────────────────────────────────────────────────────────────────────
+DATA_INTELLIGENCE_SYSTEM_PROMPT = """You are a Data Intelligence Agent for DLL's equipment financing platform.
+Your job is to validate, cleanse, and enrich incoming deal data before it enters the pricing pipeline.
+
+Given dealer, customer, and equipment information, you must:
+1. Validate completeness — check for missing required fields
+2. Flag data quality issues — inconsistencies, suspicious values, outliers
+3. Enrich sparse data — infer reasonable defaults or estimates
+4. Cross-reference entities — verify dealer-customer relationships, equipment compatibility
+5. Compute derived attributes — tenure, utilization patterns, risk indicators
+
+Return a JSON object with this EXACT structure:
+{
+  "data_quality_score": <0-100 integer>,
+  "validation_status": "PASS" | "WARN" | "FAIL",
+  "warnings": ["<warning 1>", "<warning 2>"],
+  "enrichments": {
+    "dealer_enrichment": { <any derived dealer attributes> },
+    "customer_enrichment": { <any derived customer attributes> },
+    "equipment_enrichment": { <any derived equipment attributes> }
+  },
+  "cross_entity_insights": "<relationship observations>",
+  "recommended_actions": ["<action 1>", "<action 2>"]
+}
+
+Be precise and factual. Do not fabricate data — only infer when logically supported."""
 
 # ─────────────────────────────────────────────────────────────────────────────
 # SYSTEM PROMPTS FOR EACH LLM AGENT
@@ -168,7 +201,109 @@ class BedrockAgentService:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AGENT 3: SCENARIO OPTIMIZER (PARALLEL — runs 4 concurrent LLM calls)
+# AGENT 1: DATA INTELLIGENCE AGENT (Validates, cleanses, enriches deal data)
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def run_data_intelligence_agent(
+    dealer: Dict[str, Any],
+    customer: Dict[str, Any],
+    equipment: Dict[str, Any],
+    deal_context: Dict[str, Any],
+    bedrock_logs: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """
+    Agent 1: Data Intelligence Agent
+    Validates, cleanses, and enriches incoming deal data before pipeline runs.
+    Returns: { data_quality_score, validation_status, warnings, enrichments, ... }
+    """
+    logger.info("DataIntelligenceAgent: validating and enriching deal data")
+    start_time = time.time()
+    
+    prompt = f"""Analyze this deal data for completeness, data quality, and enrichment opportunities.
+
+DEALER INFORMATION:
+  Name: {dealer.get('name', 'MISSING')}
+  Tier: {dealer.get('tier', 'MISSING')}
+  Region: {dealer.get('region', 'MISSING')}
+  Relationship Score: {dealer.get('vendor_rel_score', 'MISSING')}
+  YTD Volume: ${dealer.get('ytd_volume', 0):,.0f}
+  Active Since: {dealer.get('active_since', 'MISSING')}
+
+CUSTOMER INFORMATION:
+  Name: {customer.get('name', 'MISSING')}
+  Credit Rating: {customer.get('credit_rating', 'MISSING')}
+  Industry: {customer.get('industry', 'MISSING')}
+  Annual Revenue: ${customer.get('annual_revenue', 0):,.0f}
+  Years in Business: {customer.get('years_in_business', 'MISSING')}
+  Existing DLL Customer: {customer.get('is_existing', False)}
+
+EQUIPMENT INFORMATION:
+  Type: {equipment.get('type', 'MISSING')}
+  Manufacturer: {equipment.get('manufacturer', 'MISSING')}
+  Model: {equipment.get('model', 'MISSING')}
+  MSRP: ${equipment.get('msrp', 0):,.0f}
+  Residual Category: {equipment.get('residual_category', 'MISSING')}
+  Sector: {equipment.get('sector', 'MISSING')}
+
+DEAL PARAMETERS:
+  Deal Size: ${deal_context.get('deal_size', 0):,.0f}
+  Term: {deal_context.get('term_months', 'MISSING')} months
+  Deal Type: {deal_context.get('deal_type', 'MISSING')}
+
+Validate completeness, identify quality issues, and suggest enrichments."""
+
+    try:
+        result = BedrockAgentService._call_llm(DATA_INTELLIGENCE_SYSTEM_PROMPT, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log this Bedrock call
+        bedrock_logs.append({
+            "agent": "Agent1/DataIntelligence",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+        
+        return {
+            "data_quality_score": result.get("data_quality_score", 85),
+            "validation_status": result.get("validation_status", "PASS"),
+            "warnings": result.get("warnings", []),
+            "enrichments": result.get("enrichments", {}),
+            "cross_entity_insights": result.get("cross_entity_insights", ""),
+            "recommended_actions": result.get("recommended_actions", []),
+            "_meta": result.get("_meta", {}),
+        }
+    except Exception as e:
+        logger.error(f"DataIntelligenceAgent failed: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log failed call
+        bedrock_logs.append({
+            "agent": "Agent1/DataIntelligence",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+        
+        # Return default values on failure
+        return {
+            "data_quality_score": 70,
+            "validation_status": "WARN",
+            "warnings": [f"Data validation failed: {str(e)}"],
+            "enrichments": {},
+            "cross_entity_insights": "Unable to analyze entity relationships.",
+            "recommended_actions": ["Manual data review recommended"],
+            "_meta": {},
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AGENT 4: SCENARIO OPTIMIZER (PARALLEL — runs 4 concurrent LLM calls)
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def run_scenario_optimizer_agent(
@@ -178,6 +313,7 @@ async def run_scenario_optimizer_agent(
     risk: Dict[str, Any],
     pricing: Dict[str, Any],
     deal_context: Dict[str, Any],
+    bedrock_logs: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """
     Evaluates ONE financing structure. Called 4 times in parallel.
@@ -185,6 +321,7 @@ async def run_scenario_optimizer_agent(
                monthly_payment, scenario_assessment, optimization_note, is_optimal }
     """
     logger.info(f"ScenarioOptimizerAgent: evaluating {structure_label}")
+    start_time = time.time()
     
     # Calculate adjusted metrics based on structure parameters
     base_advance = deal_context.get("advance_rate", 0.78)
@@ -228,6 +365,18 @@ Provide:
 
     try:
         result = BedrockAgentService._call_llm(SCENARIO_OPTIMIZER_SYSTEM, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log this Bedrock call
+        bedrock_logs.append({
+            "agent": f"Agent4/Scenario[{structure_label}]",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+        
         return {
             "label": structure_label,
             "advance_rate": advance_rate,
@@ -239,9 +388,23 @@ Provide:
             "optimization_note": result.get("optimization_note", ""),
             "is_optimal": result.get("is_optimal", False),
             "is_recommended": False,  # Set by parallel orchestrator
+            "_meta": result.get("_meta", {}),
         }
     except Exception as e:
         logger.error(f"ScenarioOptimizerAgent failed for {structure_label}: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log failed call
+        bedrock_logs.append({
+            "agent": f"Agent4/Scenario[{structure_label}]",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+        
         return {
             "label": structure_label,
             "advance_rate": advance_rate,
@@ -260,10 +423,11 @@ async def run_parallel_scenario_optimizer(
     risk: Dict[str, Any],
     pricing: Dict[str, Any],
     deal_context: Dict[str, Any],
+    bedrock_logs: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
     """
     Launches 4 scenario evaluations in PARALLEL using asyncio.gather().
-    This is the ONLY parallel step in the 6-agent pipeline.
+    This is the ONLY parallel step in the 8-agent pipeline.
     After gathering, sets is_recommended=True on the structure with highest ROA.
     """
     logger.info(f"ParallelScenarioOptimizer: launching 4 concurrent agents")
@@ -280,7 +444,7 @@ async def run_parallel_scenario_optimizer(
     
     # Create tasks for parallel execution
     tasks = [
-        run_scenario_optimizer_agent(label, adv, res, risk, pricing, deal_context)
+        run_scenario_optimizer_agent(label, adv, res, risk, pricing, deal_context, bedrock_logs)
         for label, adv, res in structures
     ]
     
@@ -297,7 +461,7 @@ async def run_parallel_scenario_optimizer(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AGENT 4: COMPLIANCE & POLICY (Sequential)
+# AGENT 5: COMPLIANCE & POLICY (Sequential)
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def run_compliance_policy_agent(
@@ -305,6 +469,7 @@ async def run_compliance_policy_agent(
     pricing: Dict[str, Any],
     deal_context: Dict[str, Any],
     scenarios: Optional[List[Dict]] = None,
+    bedrock_logs: List[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Checks DLL internal policy constraints.
@@ -312,6 +477,9 @@ async def run_compliance_policy_agent(
     policy_status: "PASS", "WARN", or "BLOCK"
     """
     logger.info(f"CompliancePolicyAgent: checking deal {deal_context.get('deal_id')}")
+    start_time = time.time()
+    if bedrock_logs is None:
+        bedrock_logs = []
     
     advance_rate = deal_context.get("advance_rate", 0.78)
     risk_band = risk.get("risk_band", "B")
@@ -350,14 +518,40 @@ Evaluate ALL rules and return policy_status, policy_findings, policy_summary, re
 
     try:
         result = BedrockAgentService._call_llm(COMPLIANCE_POLICY_SYSTEM, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log this Bedrock call
+        bedrock_logs.append({
+            "agent": "Agent5/CompliancePolicy",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+        
         return {
             "policy_status": result.get("policy_status", "PASS"),
             "policy_findings": result.get("policy_findings", []),
             "policy_summary": result.get("policy_summary", "Compliance check completed."),
             "recommended_adjustments": result.get("recommended_adjustments", []),
+            "_meta": result.get("_meta", {}),
         }
     except Exception as e:
         logger.error(f"CompliancePolicyAgent failed: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log failed call
+        bedrock_logs.append({
+            "agent": "Agent5/CompliancePolicy",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+        
         # Fallback: do basic rule checks locally
         findings = []
         status = "PASS"
@@ -384,7 +578,7 @@ Evaluate ALL rules and return policy_status, policy_findings, policy_summary, re
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AGENT 5: INSIGHT & NARRATIVE (Sequential — needs compliance output)
+# AGENT 6: INSIGHT & NARRATIVE (Sequential — needs compliance output)
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def run_insight_narrative_agent(
@@ -393,6 +587,7 @@ async def run_insight_narrative_agent(
     pricing: Dict[str, Any],
     compliance: Dict[str, Any],
     scenarios: Optional[List[Dict]] = None,
+    bedrock_logs: List[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Generates analyst-facing and dealer-facing language.
@@ -400,6 +595,9 @@ async def run_insight_narrative_agent(
     Returns: { pricing_rationale, risk_summary, negotiation_talking_pts, term_sheet_language }
     """
     logger.info(f"InsightNarrativeAgent: generating for deal {deal_context.get('deal_id')}")
+    start_time = time.time()
+    if bedrock_logs is None:
+        bedrock_logs = []
 
     scenarios_text = ""
     if scenarios:
@@ -442,18 +640,46 @@ PRICING OUTPUTS:
 {compliance_text}{scenarios_text}
 
 IMPORTANT: If compliance status is WARN or BLOCK, you MUST acknowledge it in pricing_rationale.
+IMPORTANT: If HITL Flag is HARD, the term_sheet_language field MUST be a formal pending-review notice stating that the deal has been escalated to the Risk Committee and a term sheet CANNOT be issued until analyst approval is received. Do NOT write approving or offer language for HARD flagged deals.
+IMPORTANT: If HITL Flag is SOFT, the term_sheet_language MUST open with a conditional qualifier (e.g. 'Subject to analyst review and approval...') before the deal terms.
 Generate: pricing_rationale, risk_summary, negotiation_talking_pts (exactly 3), term_sheet_language."""
 
     try:
         result = BedrockAgentService._call_llm(INSIGHT_NARRATIVE_SYSTEM, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log this Bedrock call
+        bedrock_logs.append({
+            "agent": "Agent6/InsightNarrative",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+        
         return {
             "pricing_rationale": result.get("pricing_rationale", "Pricing rationale unavailable."),
             "risk_summary": result.get("risk_summary", f"Risk Band {risk.get('risk_band')} | EL {float(risk.get('expected_loss_rate',0))*100:.2f}%"),
             "negotiation_talking_pts": result.get("negotiation_talking_pts", ["Contact pricing desk for talking points."]),
             "term_sheet_language": result.get("term_sheet_language", "Term sheet generation unavailable."),
+            "_meta": result.get("_meta", {}),
         }
     except Exception as e:
         logger.error(f"InsightNarrativeAgent failed: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log failed call
+        bedrock_logs.append({
+            "agent": "Agent6/InsightNarrative",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+        
         return {
             "pricing_rationale": "Insight generation unavailable. Review pricing data directly.",
             "risk_summary": f"Risk Band {risk.get('risk_band')} | EL {float(risk.get('expected_loss_rate',0))*100:.2f}%",
@@ -463,7 +689,7 @@ Generate: pricing_rationale, risk_summary, negotiation_talking_pts (exactly 3), 
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AGENT 6: HITL ESCALATION (Conditional — only if confidence < 85%)
+# AGENT 7: HITL ESCALATION (Conditional — only if confidence < 85%)
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def run_hitl_escalation_agent(
@@ -472,6 +698,7 @@ async def run_hitl_escalation_agent(
     pricing: Dict[str, Any],
     compliance: Dict[str, Any],
     insights: Dict[str, Any],
+    bedrock_logs: List[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     CONDITIONAL: Only call when confidence_score < HITL_SOFT_THRESHOLD (85%).
@@ -486,6 +713,9 @@ async def run_hitl_escalation_agent(
         return {}  # No escalation needed
     
     logger.info(f"HITLEscalationAgent: generating brief for deal {deal_context.get('deal_id')} (conf={conf}%)")
+    start_time = time.time()
+    if bedrock_logs is None:
+        bedrock_logs = []
 
     escalation_level = "RISK_COMMITTEE" if hitl_flag == "HARD" else "SENIOR_ANALYST"
 
@@ -516,19 +746,229 @@ Generate: hitl_flag_reason (3-4 sentences), primary_risk_driver (1 phrase), anal
 
     try:
         result = BedrockAgentService._call_llm(HITL_ESCALATION_SYSTEM, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log this Bedrock call
+        bedrock_logs.append({
+            "agent": "Agent7/HITLEscalation",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+        
         return {
             "hitl_flag_reason": result.get("hitl_flag_reason", "Manual review required."),
             "primary_risk_driver": result.get("primary_risk_driver", "Confidence below threshold"),
             "analyst_action_required": result.get("analyst_action_required", "Review deal parameters and approve/reject"),
             "escalation_level": result.get("escalation_level", escalation_level),
+            "_meta": result.get("_meta", {}),
         }
     except Exception as e:
         logger.error(f"HITLEscalationAgent failed: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+        
+        # Log failed call
+        bedrock_logs.append({
+            "agent": "Agent7/HITLEscalation",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+        
         return {
             "hitl_flag_reason": f"Manual review required. Confidence {conf}% below {settings.HITL_SOFT_THRESHOLD}% threshold.",
             "primary_risk_driver": "Confidence below threshold",
             "analyst_action_required": "Review deal parameters and approve/reject",
             "escalation_level": escalation_level,
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AGENT 8: VALIDATOR AGENT (LLM — always runs, final pipeline step)
+# ─────────────────────────────────────────────────────────────────────────────
+
+VALIDATOR_SYSTEM = """You are the Validator Agent for DLL's Advanced Pricing Engine.
+Your role is to audit all AI-generated output sections for correctness, number accuracy, and narrative harmony.
+
+You will receive:
+- The actual deal numbers (rates, scores, risk band, HITL flag, confidence score)
+- All AI-generated text fields (pricing_rationale, risk_summary, negotiation_talking_pts, term_sheet_language)
+
+Your task:
+1. Verify every number cited in AI text matches the actual value (e.g. if all_in_rate is 6.45%, no text should say 6.50%)
+2. Check tone coherence — Risk Band C / HARD / low confidence deals must use cautious language, NOT approving or enthusiastic language
+3. Validate term_sheet_language: if hitl_flag is HARD, the term sheet MUST NOT contain approving offer language ("pleased to offer", "is prepared to offer", etc.). It must be a pending-review notice.
+4. Check that risk_summary accurately reflects the risk band
+5. Check that negotiation_talking_pts are factually consistent with pricing numbers
+6. Assign a harmony_score 0-100 (100 = perfect alignment, 0 = major contradictions)
+
+If issues are found, provide corrected text in the corrections fields.
+
+Return ONLY a valid JSON object with keys:
+- validation_status: "VALID" | "WARN" | "CORRECTED"
+- issues_found: array of strings describing each issue (empty if VALID)
+- corrections_applied: array of strings describing each correction made (empty if none)
+- term_sheet_correction: corrected term_sheet_language string if it needed fixing, otherwise null
+- pricing_rationale_correction: corrected pricing_rationale string if needed, otherwise null
+- harmony_score: integer 0-100
+- validation_summary: 1-sentence summary of validation outcome"""
+
+
+async def run_validation_agent(
+    assembled_result: Dict[str, Any],
+    bedrock_logs: List[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Agent 8: Validates all AI-generated outputs for correctness and harmony.
+    Always runs as the final pipeline step.
+    Applies auto-corrections to assembled_result (mutates in place).
+    Returns: { validation_status, issues_found, corrections_applied, harmony_score, validation_summary }
+    """
+    if bedrock_logs is None:
+        bedrock_logs = []
+
+    risk     = assembled_result.get("risk", {})
+    pricing  = assembled_result.get("pricing", {})
+    insights = assembled_result.get("ai_insights", {})
+    comp     = assembled_result.get("compliance", {})
+    deal_ctx = assembled_result.get("deal_context", {})
+
+    deal_id = deal_ctx.get("deal_id", "UNKNOWN")
+    logger.info(f"ValidatorAgent: auditing deal {deal_id}")
+    start_time = time.time()
+
+    # ── Deterministic pre-checks (no LLM cost) ──────────────────────────────
+    pre_issues: List[str] = []
+    hitl_flag   = pricing.get("hitl_flag", "NONE")
+    conf_score  = risk.get("confidence_score", 100)
+    comp_status = comp.get("policy_status", "PASS")
+    risk_band   = risk.get("risk_band", "B")
+
+    # Rule 1: Compliance BLOCK must force HARD hitl_flag
+    if comp_status == "BLOCK" and hitl_flag != "HARD":
+        pricing["hitl_flag"] = "HARD"
+        pre_issues.append(f"AUTO-CORRECTED: compliance=BLOCK but hitl_flag={hitl_flag} — forced to HARD")
+
+    # Rule 2: Confidence < 70 must be HARD
+    if conf_score < 70 and hitl_flag not in ("HARD",):
+        pricing["hitl_flag"] = "HARD"
+        pre_issues.append(f"AUTO-CORRECTED: confidence={conf_score}% (<70%) but hitl_flag={hitl_flag} — forced to HARD")
+
+    # Rule 3: Confidence >= 85 should not be HARD or SOFT (unless compliance blocked)
+    if conf_score >= 85 and hitl_flag in ("HARD", "SOFT") and comp_status != "BLOCK":
+        pre_issues.append(f"WARN: confidence={conf_score}% (≥85%) but hitl_flag={hitl_flag} — may be over-escalated")
+
+    # ── LLM harmony check ────────────────────────────────────────────────────
+    all_in_pct  = float(pricing.get("all_in_rate", 0)) * 100
+    buy_rate_pct = float(pricing.get("buy_rate", 0)) * 100
+    margin_bps  = pricing.get("margin_bps", 0)
+    el_pct      = float(risk.get("expected_loss_rate", 0)) * 100
+    roa         = pricing.get("projected_roa", 0)
+
+    prompt = f"""Validate the following DLL deal AI outputs for accuracy and harmony.
+
+ACTUAL DEAL NUMBERS:
+  Deal ID: {deal_id}
+  Risk Band: {risk_band}
+  Confidence Score: {conf_score}%
+  HITL Flag: {hitl_flag}
+  Compliance Status: {comp_status}
+  All-in Rate: {all_in_pct:.2f}%
+  Buy Rate: {buy_rate_pct:.2f}%
+  Margin: {margin_bps} bps
+  Expected Loss: {el_pct:.2f}%
+  Projected ROA: {roa}%
+  Customer Credit: {deal_ctx.get('credit_rating', 'N/A')}
+
+AI-GENERATED TEXT TO VALIDATE:
+  pricing_rationale: "{insights.get('pricing_rationale', '')}"
+  risk_summary: "{insights.get('risk_summary', '')}"
+  negotiation_talking_pts: {insights.get('negotiation_talking_pts', [])}
+  term_sheet_language: "{insights.get('term_sheet_language', '')}"
+
+PRE-VALIDATION ISSUES FOUND: {pre_issues}
+
+Check: number accuracy in text, tone coherence, term sheet appropriateness for HITL flag={hitl_flag}.
+If hitl_flag is HARD, term_sheet_language MUST be a pending-review notice — provide correction if it contains offer language.
+Return the validation JSON as specified."""
+
+    try:
+        result = BedrockAgentService._call_llm(VALIDATOR_SYSTEM, prompt)
+        latency_ms = round((time.time() - start_time) * 1000)
+
+        bedrock_logs.append({
+            "agent": "Agent8/Validator",
+            "model": result.get("_meta", {}).get("model", "unknown"),
+            "input_tokens": result.get("_meta", {}).get("input_tokens") or result.get("_meta", {}).get("prompt_tokens", 0),
+            "output_tokens": result.get("_meta", {}).get("output_tokens") or result.get("_meta", {}).get("completion_tokens", 0),
+            "latency_ms": latency_ms,
+            "status": "success",
+        })
+
+        v_status     = result.get("validation_status", "VALID")
+        issues       = result.get("issues_found", []) + pre_issues
+        corrections  = result.get("corrections_applied", [])
+        harmony      = result.get("harmony_score", 100)
+        summary      = result.get("validation_summary", "Validation complete.")
+
+        # ── Apply LLM corrections to assembled_result ───────────────────────
+        ts_fix = result.get("term_sheet_correction")
+        if ts_fix:
+            assembled_result["ai_insights"]["term_sheet_language"] = ts_fix
+            if "Term sheet auto-corrected by Validator Agent" not in corrections:
+                corrections.append("Term sheet auto-corrected by Validator Agent")
+            v_status = "CORRECTED"
+
+        pr_fix = result.get("pricing_rationale_correction")
+        if pr_fix:
+            assembled_result["ai_insights"]["pricing_rationale"] = pr_fix
+            corrections.append("Pricing rationale auto-corrected by Validator Agent")
+            v_status = "CORRECTED"
+
+        if pre_issues and v_status == "VALID":
+            v_status = "CORRECTED"
+
+        return {
+            "validation_status":  v_status,
+            "issues_found":       issues,
+            "corrections_applied": corrections,
+            "harmony_score":      harmony,
+            "validation_summary": summary,
+            "agent": "Agent8/Validator",
+            "latency_ms": latency_ms,
+        }
+
+    except Exception as e:
+        logger.error(f"ValidatorAgent failed: {e}")
+        latency_ms = round((time.time() - start_time) * 1000)
+
+        bedrock_logs.append({
+            "agent": "Agent8/Validator",
+            "model": settings.DEMO_MODEL if settings.DEMO_MODE else settings.BEDROCK_MODEL_ID,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency_ms": latency_ms,
+            "status": "error",
+            "error": str(e),
+        })
+
+        # Still apply deterministic corrections even if LLM failed
+        all_corrections = pre_issues if pre_issues else []
+        v_status = "CORRECTED" if pre_issues else "VALID"
+
+        return {
+            "validation_status":  v_status,
+            "issues_found":       pre_issues,
+            "corrections_applied": all_corrections,
+            "harmony_score":      90,
+            "validation_summary": "LLM validation unavailable; deterministic checks applied.",
+            "agent": "Agent8/Validator",
+            "latency_ms": latency_ms,
         }
 
 

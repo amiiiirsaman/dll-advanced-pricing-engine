@@ -9,7 +9,11 @@ export default function PricingSpectrum({ allInRate, riskBand, dealSize = 500000
     B: { min: 0.060, max: 0.085, floor: 0.055, ceiling: 0.095 },
     C: { min: 0.070, max: 0.100, floor: 0.065, ceiling: 0.115 },
   };
-  const r = ranges[riskBand] || ranges['B'];
+  const baseRange = ranges[riskBand] || ranges['B'];
+  // Dynamically extend ceiling so outlier rates (e.g. high-risk Band C deals) always fit in the spectrum
+  const r = allInRate > baseRange.ceiling
+    ? { ...baseRange, ceiling: allInRate * 1.08 }
+    : baseRange;
   const span = r.ceiling - r.floor;
   const pct  = Math.min(100, Math.max(0, ((allInRate - r.floor) / span) * 100));
 
@@ -37,9 +41,9 @@ export default function PricingSpectrum({ allInRate, riskBand, dealSize = 500000
       </div>
 
       {/* Your Rate Highlight */}
-      <div className="flex items-center justify-center gap-3 mb-4 py-3 bg-gradient-to-r from-dll-navy/5 via-dll-navy/10 to-dll-navy/5 rounded-lg">
-        <span className="text-2xl font-bold text-dll-navy">{(allInRate * 100).toFixed(2)}%</span>
-        <span className="text-dll-orange text-xl">←</span>
+      <div className="flex items-center justify-center gap-3 mb-4 py-3 bg-gradient-to-r from-dll-primary-dark/5 via-dll-primary-dark/10 to-dll-primary-dark/5 rounded-lg">
+        <span className="text-2xl font-bold text-dll-primary-dark">{(allInRate * 100).toFixed(2)}%</span>
+        <span className="text-dll-primary text-xl">←</span>
         <span className="text-sm font-semibold text-gray-700">Your Rate</span>
         <span className="text-gray-400 mx-2">|</span>
         <span className="text-lg font-bold text-gray-800">${yourPayment.toLocaleString()}/mo</span>
@@ -73,8 +77,8 @@ export default function PricingSpectrum({ allInRate, riskBand, dealSize = 500000
           className="absolute top-0 h-full flex flex-col items-center"
           style={{ left: `${pct}%`, transform: 'translateX(-50%)' }}
         >
-          <div className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-dll-navy" />
-          <div className="w-0.5 flex-1 bg-dll-navy" />
+          <div className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-dll-primary-dark" />
+          <div className="w-0.5 flex-1 bg-dll-primary-dark" />
         </div>
       </div>
 
@@ -90,7 +94,7 @@ export default function PricingSpectrum({ allInRate, riskBand, dealSize = 500000
         </span>
         {/* Your Rate Label */}
         <span 
-          className="absolute text-dll-navy font-bold top-5"
+          className="absolute text-dll-primary-dark font-bold top-5"
           style={{ left: `${pct}%`, transform: 'translateX(-50%)' }}
         >
           {(allInRate * 100).toFixed(2)}%

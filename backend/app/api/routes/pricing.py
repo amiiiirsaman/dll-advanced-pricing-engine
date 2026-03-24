@@ -8,46 +8,6 @@ from app.services.pricing_engine import evaluate_deal
 
 router = APIRouter()
 
-# Mock DB lookup (replace with real SQLAlchemy queries in production)
-MOCK_DB = {
-    "dealers": {
-        "D001": {"name": "AgriPower Solutions",      "tier": "Tier 1", "segment": "Agriculture"},
-        "D002": {"name": "SiteForce Equipment",      "tier": "Tier 2", "segment": "Construction"},
-        "D003": {"name": "MedTech Finance Partners", "tier": "Tier 1", "segment": "Healthcare"},
-        "D004": {"name": "TechCapital Group",        "tier": "Tier 2", "segment": "Technology"},
-        "D005": {"name": "FleetPro Leasing",         "tier": "Tier 1", "segment": "Transportation"},
-        "D006": {"name": "GreenCapital Finance",     "tier": "Tier 2", "segment": "Clean Energy"},
-        "D007": {"name": "PrintPro Capital",         "tier": "Tier 3", "segment": "Office Equipment"},
-        "D008": {"name": "HarvestTech Funding",      "tier": "Tier 1", "segment": "Agriculture"},
-        "D009": {"name": "BuildRight Capital",       "tier": "Tier 2", "segment": "Construction"},
-        "D010": {"name": "HealthFirst Equipment",    "tier": "Tier 1", "segment": "Healthcare"},
-    },
-    "customers": {
-        "C001": {"name": "Midwest Grain Co.",        "credit_rating": "A"},
-        "C002": {"name": "Atlas Construction Group", "credit_rating": "BBB"},
-        "C003": {"name": "Regional Medical Center",  "credit_rating": "AA"},
-        "C004": {"name": "DataCore Technologies",    "credit_rating": "A"},
-        "C005": {"name": "National Freight Lines",   "credit_rating": "A"},
-        "C006": {"name": "SunVenture Energy LLC",    "credit_rating": "BBB"},
-        "C007": {"name": "DocuFlow Inc.",            "credit_rating": "BB"},
-        "C008": {"name": "Prairie Harvest Farms",    "credit_rating": "A"},
-        "C009": {"name": "Vertex Infrastructure",    "credit_rating": "BBB"},
-        "C010": {"name": "ClearPath Diagnostics",    "credit_rating": "AA"},
-    },
-    "equipment": {
-        "E001": {"name": "John Deere 8R Tractor",          "manufacturer": "John Deere"},
-        "E002": {"name": "Caterpillar 320 Excavator",      "manufacturer": "Caterpillar"},
-        "E003": {"name": "Siemens MAGNETOM MRI Scanner",   "manufacturer": "Siemens Healthineers"},
-        "E004": {"name": "HPE ProLiant DL380 Server Rack", "manufacturer": "HPE"},
-        "E005": {"name": "Kenworth T680 Semi-Truck",       "manufacturer": "Kenworth"},
-        "E006": {"name": "SMA Sunny Tripower Solar Array", "manufacturer": "SMA Solar"},
-        "E007": {"name": "Canon varioPRINT Production Press","manufacturer": "Canon"},
-        "E008": {"name": "AGCO Fendt 900 Combine",         "manufacturer": "AGCO"},
-        "E009": {"name": "Komatsu PC360 Excavator",        "manufacturer": "Komatsu"},
-        "E010": {"name": "GE Voluson E10 Ultrasound",      "manufacturer": "GE Healthcare"},
-    },
-}
-
 class EvaluateRequest(BaseModel):
     dealer_id:    str
     customer_id:  str
@@ -60,14 +20,33 @@ class EvaluateRequest(BaseModel):
 
 @router.post("/evaluate")
 async def evaluate(req: EvaluateRequest):
-    dealer   = MOCK_DB["dealers"].get(req.dealer_id)
-    customer = MOCK_DB["customers"].get(req.customer_id)
-    equip    = MOCK_DB["equipment"].get(req.equip_id)
+    # Build a unified lookup combining MOCK_DB seed + any dynamically added entities
+    from app.api.routes.dealers import DEALERS
+    from app.api.routes.customers import CUSTOMERS as CUST_LIST
+    from app.api.routes.equipment import EQUIPMENT as EQUIP_LIST
+
+    # Build full lookup dicts from live in-memory lists
+    all_dealers   = {d["dealer_id"]: d for d in DEALERS}
+    all_customers = {c["customer_id"]: c for c in CUST_LIST}
+    all_equipment = {e["equip_id"]: e for e in EQUIP_LIST}
+
+    # Seed IDs are D001-D010, C001-C010, E001-E010 (existing DLL relationships)
+    SEED_DEALER_IDS   = {f"D{i:03d}" for i in range(1, 11)}
+    SEED_CUSTOMER_IDS = {f"C{i:03d}" for i in range(1, 11)}
+
+    dealer   = all_dealers.get(req.dealer_id)
+    customer = all_customers.get(req.customer_id)
+    equip    = all_equipment.get(req.equip_id)
 
     if not dealer or not customer or not equip:
         raise HTTPException(status_code=404, detail="Dealer, Customer, or Equipment not found.")
 
-    db_context = {"dealer": dealer, "customer": customer, "equipment": equip}
+    # is_existing = True for seed entities (established DLL relationships)
+    # is_existing = False for newly added entities via Add modal (new relationships)
+    dealer_with_meta   = {**dealer,   "is_existing": req.dealer_id in SEED_DEALER_IDS}
+    customer_with_meta = {**customer, "is_existing": req.customer_id in SEED_CUSTOMER_IDS}
+
+    db_context = {"dealer": dealer_with_meta, "customer": customer_with_meta, "equipment": equip}
     result = await evaluate_deal(req.dict(), db_context)
     return result
 

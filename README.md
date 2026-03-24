@@ -91,9 +91,9 @@ cd backend
 cp .env.example .env
 # Edit .env: set DEMO_MODE=true and add your OPENAI_API_KEY
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8064
 ```
-Verify at: http://localhost:8000/docs
+Verify at: http://localhost:8064/docs
 
 ### Step 3 — Start the Frontend
 ```bash

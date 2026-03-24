@@ -10,7 +10,7 @@ export default function HITLFlagBanner({ flag, reason, dealId }: Props) {
   const title  = isSoft ? 'Soft Review Flag — Analyst Approval Recommended' : 'Hard Block — Analyst Approval Required';
 
   return (
-    <div className={`rounded-lg border p-4 ${bg}`}>
+    <div data-testid="hitl-banner" data-flag={flag} className={`rounded-lg border p-4 ${bg}`}>
       <div className="flex items-start gap-3">
         <span className="text-xl">{icon}</span>
         <div className="flex-1">

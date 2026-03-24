@@ -5,7 +5,7 @@ interface Props { scenarios: Scenario[]; dealSize: number; }
 
 export default function ScenarioTable({ scenarios, dealSize }: Props) {
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+    <div data-testid="scenario-table" className="bg-white rounded-lg border border-gray-200 shadow-sm">
       <div className="px-5 py-3 border-b border-gray-100">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider">Parallel Financing Scenarios</h2>
@@ -36,7 +36,7 @@ export default function ScenarioTable({ scenarios, dealSize }: Props) {
                 <td className="px-4 py-3 font-semibold text-gray-800">
                   {s.label}
                   {s.is_recommended && (
-                    <span className="ml-2 text-xs bg-dll-orange text-white px-1.5 py-0.5 rounded font-medium">AI Pick</span>
+                    <span className="ml-2 text-xs bg-dll-primary text-white px-1.5 py-0.5 rounded font-medium">AI Pick</span>
                   )}
                 </td>
                 <td className="px-4 py-3 text-gray-700">{(s.advance_rate * 100).toFixed(0)}%</td>

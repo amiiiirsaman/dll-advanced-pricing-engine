@@ -34,18 +34,34 @@ const TECH_STACK = [
     ),
   },
   {
-    name: 'PostgreSQL',
-    description: 'Enterprise-grade relational database with ACID compliance and rich SQL features',
-    color: 'blue',
-    gradientFrom: 'from-blue-500',
-    gradientTo: 'to-blue-600',
-    bgGradient: 'from-blue-50 to-blue-100',
-    borderColor: 'border-blue-200',
-    hoverBorder: 'hover:border-blue-400',
-    textColor: 'text-blue-600',
+    name: 'XGBoost',
+    description: '4 ML models: Payment Behavior, Residual Value, Dealer Health, Market Risk',
+    color: 'amber',
+    gradientFrom: 'from-amber-500',
+    gradientTo: 'to-orange-600',
+    bgGradient: 'from-amber-50 to-orange-100',
+    borderColor: 'border-amber-200',
+    hoverBorder: 'hover:border-amber-400',
+    textColor: 'text-amber-600',
     icon: (
-      <svg viewBox="0 0 24 24" className="w-8 h-8" fill="currentColor">
-        <path d="M17.128 0a10.134 10.134 0 0 0-2.755.403l-.063.02A10.922 10.922 0 0 0 12.6.258C11.422.238 10.41.524 9.594 1 8.79.721 7.122.24 5.364.336 4.14.403 2.804.775 1.814 1.82.827 2.865.305 4.482.415 6.682c.03.607.203 1.597.49 2.879s.69 2.783 1.193 4.152c.503 1.37 1.054 2.6 1.915 3.436.43.419 1.022.771 1.72.742.49-.02.933-.235 1.315-.552.186.245.385.352.566.451.228.125.45.21.68.266.413.103 1.12.241 1.948.1.282-.047.579-.058.088a7.986 7.986 0 0 0 1.017-.25 2.24 2.24 0 0 1-.32.247c-.361.232-.974.46-1.953.39a.347.347 0 0 0-.356.206.353.353 0 0 0 .075.39c.016.02.666.774 2.054.774.758 0 1.622-.207 2.467-.901.549-.45 1.057-1.107 1.168-1.99l.074-.01c.46-.034.756-.095.995-.18.477 1.2 1.14 2.267 2.042 2.648.362.153.741.217 1.127.217.757 0 1.505-.296 2.078-.623a.353.353 0 0 0-.246-.66c-.503.187-1.166.369-1.716.278-.31-.051-.597-.178-.869-.449-.453-.452-.883-1.318-1.204-2.645a6.31 6.31 0 0 0 .893-.926c.776-1.004 1.254-2.318 1.243-3.998-.003-.554-.058-1.132-.273-1.72-.215-.588-.567-1.146-1.017-1.585-.676-.66-1.581-1.085-2.58-1.262a.347.347 0 0 0-.116-.178c-.263-.227-.58-.39-.96-.48C17.333.045 17.148.01 16.943 0h.184z"/>
+      <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" />
+      </svg>
+    ),
+  },
+  {
+    name: 'SHAP',
+    description: 'Explainable AI for transparent ML predictions with feature attribution',
+    color: 'violet',
+    gradientFrom: 'from-violet-500',
+    gradientTo: 'to-purple-600',
+    bgGradient: 'from-violet-50 to-purple-100',
+    borderColor: 'border-violet-200',
+    hoverBorder: 'hover:border-violet-400',
+    textColor: 'text-violet-600',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
       </svg>
     ),
   },
@@ -82,6 +98,22 @@ const TECH_STACK = [
     ),
   },
   {
+    name: 'PostgreSQL',
+    description: 'Enterprise-grade relational database with ACID compliance and rich SQL features',
+    color: 'blue',
+    gradientFrom: 'from-blue-500',
+    gradientTo: 'to-blue-600',
+    bgGradient: 'from-blue-50 to-blue-100',
+    borderColor: 'border-blue-200',
+    hoverBorder: 'hover:border-blue-400',
+    textColor: 'text-blue-600',
+    icon: (
+      <svg viewBox="0 0 24 24" className="w-8 h-8" fill="currentColor">
+        <path d="M17.128 0a10.134 10.134 0 0 0-2.755.403l-.063.02A10.922 10.922 0 0 0 12.6.258C11.422.238 10.41.524 9.594 1 8.79.721 7.122.24 5.364.336 4.14.403 2.804.775 1.814 1.82.827 2.865.305 4.482.415 6.682c.03.607.203 1.597.49 2.879s.69 2.783 1.193 4.152c.503 1.37 1.054 2.6 1.915 3.436.43.419 1.022.771 1.72.742.49-.02.933-.235 1.315-.552.186.245.385.352.566.451.228.125.45.21.68.266.413.103 1.12.241 1.948.1.282-.047.579-.058.088a7.986 7.986 0 0 0 1.017-.25 2.24 2.24 0 0 1-.32.247c-.361.232-.974.46-1.953.39a.347.347 0 0 0-.356.206.353.353 0 0 0 .075.39c.016.02.666.774 2.054.774.758 0 1.622-.207 2.467-.901.549-.45 1.057-1.107 1.168-1.99l.074-.01c.46-.034.756-.095.995-.18.477 1.2 1.14 2.267 2.042 2.648.362.153.741.217 1.127.217.757 0 1.505-.296 2.078-.623a.353.353 0 0 0-.246-.66c-.503.187-1.166.369-1.716.278-.31-.051-.597-.178-.869-.449-.453-.452-.883-1.318-1.204-2.645a6.31 6.31 0 0 0 .893-.926c.776-1.004 1.254-2.318 1.243-3.998-.003-.554-.058-1.132-.273-1.72-.215-.588-.567-1.146-1.017-1.585-.676-.66-1.581-1.085-2.58-1.262a.347.347 0 0 0-.116-.178c-.263-.227-.58-.39-.96-.48C17.333.045 17.148.01 16.943 0h.184z"/>
+      </svg>
+    ),
+  },
+  {
     name: 'Tailwind CSS',
     description: 'Utility-first CSS framework for rapid, consistent UI development',
     color: 'sky',
@@ -106,7 +138,7 @@ export default function TechStackGrid() {
         <h2 className="text-2xl font-semibold text-gray-900 mb-2">Tech Stack</h2>
         <p className="text-gray-500">Enterprise-grade technologies powering intelligent pricing</p>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
         {TECH_STACK.map((tech) => (
           <div
             key={tech.name}

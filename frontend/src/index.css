@@ -32,7 +32,7 @@
   }
   
   .slds-button--brand {
-    @apply bg-[#0176d3] hover:bg-[#014486] text-white focus:ring-[#0176d3];
+    @apply bg-[#0099FF] hover:bg-[#0077CC] text-white focus:ring-[#0099FF];
   }
   
   .slds-button--neutral {
@@ -40,11 +40,11 @@
   }
   
   .slds-input {
-    @apply w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0176d3] focus:border-[#0176d3] bg-white transition-shadow;
+    @apply w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0099FF] focus:border-[#0099FF] bg-white transition-shadow;
   }
   
   .slds-input:hover {
-    @apply border-[#0176d3];
+    @apply border-[#0099FF];
   }
   
   .slds-label {

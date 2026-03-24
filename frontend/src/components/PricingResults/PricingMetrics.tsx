@@ -32,9 +32,26 @@ function Metric({ label, value, sub, tooltip }: { label: string; value: string; 
   );
 }
 
+// Spread label thresholds scale with risk band — Band C has higher EL so needs more bps to be 'strong'
+const spreadLabel = (bps: number, band: string): string => {
+  const thresholds: Record<string, [number, number]> = { A: [150, 80], B: [200, 100], C: [300, 120] };
+  const [strong, adequate] = thresholds[band] ?? thresholds['B'];
+  if (bps >= strong) return 'Strong risk-adjusted spread';
+  if (bps >= adequate) return 'Adequate spread';
+  return 'Thin margin — review required';
+};
+const spreadColor = (bps: number, band: string): string => {
+  const thresholds: Record<string, [number, number]> = { A: [150, 80], B: [200, 100], C: [300, 120] };
+  const [strong, adequate] = thresholds[band] ?? thresholds['B'];
+  if (bps >= strong) return 'green';
+  if (bps >= adequate) return 'yellow';
+  return 'red';
+};
+
 export default function PricingMetrics({ pricing, risk }: Props) {
   const riskBandColor = { A: 'text-green-700 bg-green-50', B: 'text-yellow-700 bg-yellow-50', C: 'text-red-700 bg-red-50' };
   const bc = riskBandColor[risk.risk_band as 'A' | 'B' | 'C'] || 'text-gray-700 bg-gray-50';
+  const sc = spreadColor(pricing.margin_bps, risk.risk_band);
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
@@ -76,21 +93,30 @@ export default function PricingMetrics({ pricing, risk }: Props) {
           </div>
         ))}
       </div>
-      {/* AI Pricing Commentary */}
-      <div className="px-5 pb-4 pt-2 border-t border-gray-100">
-        <div className="flex items-center gap-2 mb-2">
-          <svg className="w-4 h-4 text-purple-600" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-          </svg>
-          <span className="text-xs font-semibold text-purple-700 uppercase tracking-wide">AI Pricing Analysis</span>
+      {/* Pricing Intelligence Summary */}
+      <div className="px-5 pb-4 pt-3 border-t border-gray-100">
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Pricing Intelligence</p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="bg-blue-50 rounded-lg p-3 border border-blue-100">
+            <p className="text-xs text-blue-600 font-semibold uppercase tracking-wide">Buy Rate</p>
+            <p className="text-lg font-bold text-blue-900">{(pricing.buy_rate * 100).toFixed(2)}%</p>
+            <p className="text-xs text-blue-500 mt-0.5">Cost of funds: {(risk.cost_of_funds * 100).toFixed(2)}%</p>
+          </div>
+          <div className={`rounded-lg p-3 border ${sc === 'green' ? 'bg-green-50 border-green-100' : sc === 'yellow' ? 'bg-yellow-50 border-yellow-100' : 'bg-red-50 border-red-100'}`}>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${sc === 'green' ? 'text-green-600' : sc === 'yellow' ? 'text-yellow-600' : 'text-red-600'}`}>Margin Spread</p>
+            <p className={`text-lg font-bold ${sc === 'green' ? 'text-green-900' : sc === 'yellow' ? 'text-yellow-900' : 'text-red-900'}`}>{pricing.margin_bps} bps</p>
+            <p className={`text-xs mt-0.5 ${sc === 'green' ? 'text-green-500' : sc === 'yellow' ? 'text-yellow-500' : 'text-red-500'}`}>
+              {spreadLabel(pricing.margin_bps, risk.risk_band)}
+            </p>
+          </div>
+          <div className={`rounded-lg p-3 border ${Number(pricing.projected_roa) >= 0.30 ? 'bg-green-50 border-green-100' : Number(pricing.projected_roa) >= 0.20 ? 'bg-yellow-50 border-yellow-100' : 'bg-red-50 border-red-100'}`}>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${Number(pricing.projected_roa) >= 0.30 ? 'text-green-600' : Number(pricing.projected_roa) >= 0.20 ? 'text-yellow-600' : 'text-red-600'}`}>Projected ROA</p>
+            <p className={`text-lg font-bold ${Number(pricing.projected_roa) >= 0.30 ? 'text-green-900' : Number(pricing.projected_roa) >= 0.20 ? 'text-yellow-900' : 'text-red-900'}`}>{pricing.projected_roa}%</p>
+            <p className={`text-xs mt-0.5 ${Number(pricing.projected_roa) >= 0.30 ? 'text-green-500' : Number(pricing.projected_roa) >= 0.20 ? 'text-yellow-500' : 'text-red-500'}`}>
+              {Number(pricing.projected_roa) >= 0.35 ? 'Exceeds target (0.30%)' : Number(pricing.projected_roa) >= 0.25 ? 'Meets target (0.30%)' : 'Below target (0.30%)'}
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-gray-600 leading-relaxed">
-          The {(pricing.all_in_rate * 100).toFixed(2)}% all-in rate reflects Risk Band {risk.risk_band} classification with {pricing.margin_bps}bps margin spread.
-          {risk.risk_band === 'A' && ' This deal qualifies for auto-approval with excellent risk metrics across all dimensions.'}
-          {risk.risk_band === 'B' && ' Moderate risk factors suggest soft review may be beneficial before final approval.'}
-          {risk.risk_band === 'C' && ' Elevated risk profile requires careful analyst review before proceeding.'}
-          {' '}ROA of {pricing.projected_roa}% {Number(pricing.projected_roa) >= 0.30 ? 'exceeds' : 'meets'} target thresholds.
-        </p>
       </div>
     </div>
   );

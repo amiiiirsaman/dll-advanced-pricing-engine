@@ -8,7 +8,10 @@ import ScenarioTable from '../components/Scenarios/ScenarioTable';
 import BedrockInsightsPanel from '../components/PricingResults/BedrockInsightsPanel';
 import HITLFlagBanner from '../components/HITLQueue/HITLFlagBanner';
 import AgentActivityPanel from '../components/AgentActivity/AgentActivityPanel';
+import BedrockLogsPanel from '../components/AgentActivity/BedrockLogsPanel';
 import CompliancePanel from '../components/PricingResults/CompliancePanel';
+import EnhancedMLPanel from '../components/PricingResults/EnhancedMLPanel';
+import ValidationPanel from '../components/PricingResults/ValidationPanel';
 
 export default function PricingWorkbench() {
   const [dealers, setDealers]     = useState<any[]>([]);
@@ -21,8 +24,27 @@ export default function PricingWorkbench() {
   useEffect(() => {
     Promise.all([api.getDealers(), api.getCustomers(), api.getEquipment()])
       .then(([d, c, e]) => { setDealers(d); setCustomers(c); setEquipment(e); })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('Failed to load entity data:', err);
+        setError('Cannot connect to backend (http://localhost:8064). Start the server with: cd backend && uvicorn app.main:app --reload --port 8064');
+      });
   }, []);
+
+  // Refresh callbacks for entity creation
+  const refreshDealers = async () => {
+    const d = await api.getDealers();
+    setDealers(d);
+  };
+
+  const refreshCustomers = async () => {
+    const c = await api.getCustomers();
+    setCustomers(c);
+  };
+
+  const refreshEquipment = async () => {
+    const e = await api.getEquipment();
+    setEquipment(e);
+  };
 
   const handleEvaluate = async (payload: any) => {
     setLoading(true);
@@ -63,10 +85,18 @@ export default function PricingWorkbench() {
             equipment={equipment}
             onSubmit={handleEvaluate}
             loading={loading}
+            onRefreshDealers={refreshDealers}
+            onRefreshCustomers={refreshCustomers}
+            onRefreshEquipment={refreshEquipment}
           />
           
           {/* Agent Activity Panel - Shows pipeline progress */}
           <AgentActivityPanel isRunning={loading} result={result} />
+          
+          {/* Bedrock API Logs Panel - Shows all LLM calls */}
+          {result?.bedrock_logs && result.bedrock_logs.length > 0 && (
+            <BedrockLogsPanel logs={result.bedrock_logs} />
+          )}
         </div>
 
         {/* Right Column: Results */}
@@ -93,8 +123,18 @@ export default function PricingWorkbench() {
                 />
               )}
 
+              {/* Agent 8: Validation Panel — only shown when WARN or CORRECTED */}
+              {result.validation_report && result.validation_report.validation_status !== 'VALID' && (
+                <ValidationPanel report={result.validation_report} />
+              )}
+
               {/* Pricing Metrics */}
               <PricingMetrics pricing={result.pricing} risk={result.risk} />
+
+              {/* Enhanced ML Intelligence (Agent 2.5: 4 ML Models) */}
+              {result.enhanced_risk_assessment && (
+                <EnhancedMLPanel enhanced={result.enhanced_risk_assessment} />
+              )}
 
               {/* Compliance Panel (Agent 4) */}
               {result.compliance && (
@@ -115,7 +155,7 @@ export default function PricingWorkbench() {
               )}
 
               {/* Bedrock AI Insights */}
-              <BedrockInsightsPanel insights={result.ai_insights} />
+              <BedrockInsightsPanel insights={result.ai_insights} hitlFlag={result.risk.hitl_flag} />
             </>
           )}
 

@@ -7,21 +7,21 @@ interface CompliancePanelProps {
 const StatusIcon = ({ status }: { status: 'PASS' | 'WARN' | 'BLOCK' }) => {
   if (status === 'PASS') {
     return (
-      <svg className="w-6 h-6 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
     );
   }
   if (status === 'WARN') {
     return (
-      <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
       </svg>
     );
   }
   // BLOCK
   return (
-    <svg className="w-6 h-6 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
     </svg>
   );
@@ -32,21 +32,21 @@ export default function CompliancePanel({ compliance }: CompliancePanelProps) {
 
   const statusStyles = {
     PASS: {
-      bg: 'bg-gray-50',
-      border: 'border-gray-200',
-      badge: 'bg-gray-900 text-white',
+      bg: 'bg-green-50',
+      border: 'border-green-200',
+      badge: 'bg-green-600 text-white',
       text: 'Compliant',
     },
     WARN: {
-      bg: 'bg-gray-100',
-      border: 'border-gray-300',
-      badge: 'bg-gray-600 text-white',
+      bg: 'bg-yellow-50',
+      border: 'border-yellow-200',
+      badge: 'bg-yellow-500 text-white',
       text: 'Warning',
     },
     BLOCK: {
-      bg: 'bg-gray-200',
-      border: 'border-gray-400',
-      badge: 'bg-gray-900 text-white',
+      bg: 'bg-red-50',
+      border: 'border-red-200',
+      badge: 'bg-red-600 text-white',
       text: 'Blocked',
     },
   };
@@ -70,7 +70,7 @@ export default function CompliancePanel({ compliance }: CompliancePanelProps) {
         </div>
         <div className="flex items-center gap-2">
           <StatusIcon status={policy_status} />
-          <span className={`px-3 py-1 rounded-full text-sm font-medium ${style.badge}`}>
+          <span data-testid="compliance-status" data-status={policy_status} className={`px-3 py-1 rounded-full text-sm font-medium ${style.badge}`}>
             {style.text}
           </span>
         </div>

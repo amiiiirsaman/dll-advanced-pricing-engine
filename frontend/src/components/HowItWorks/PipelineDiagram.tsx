@@ -7,6 +7,12 @@ const RiskIcon = () => (
   </svg>
 );
 
+const DataIcon = () => (
+  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
+  </svg>
+);
+
 const PriceIcon = () => (
   <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -37,6 +43,12 @@ const HITLIcon = () => (
   </svg>
 );
 
+const ValidateIcon = () => (
+  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0 1 18 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3 1.5 1.5 3-3.75" />
+  </svg>
+);
+
 type ExecutionType = 'Sequential' | 'Parallel' | 'Conditional';
 
 interface PipelineStep {
@@ -60,28 +72,50 @@ interface PipelineStep {
 const PIPELINE_STEPS: PipelineStep[] = [
   {
     id: 1,
-    name: 'Risk Classification Agent',
-    shortName: 'Risk',
-    Icon: RiskIcon,
-    description: 'Deterministic ML (XGBoost)',
+    name: 'Data Intelligence Agent',
+    shortName: 'Data',
+    Icon: DataIcon,
+    description: 'Sequential LLM (Bedrock)',
     executionType: 'Sequential',
-    usesLLM: false,
-    color: 'blue',
-    gradientFrom: 'from-blue-500',
-    gradientTo: 'to-blue-600',
-    bgLight: 'bg-blue-50',
-    borderColor: 'border-blue-200',
+    usesLLM: true,
+    color: 'sky',
+    gradientFrom: 'from-sky-500',
+    gradientTo: 'to-sky-600',
+    bgLight: 'bg-sky-50',
+    borderColor: 'border-sky-200',
     details: [
-      'Maps credit rating (AAA→B) to risk band (A/B/C)',
-      'Calculates Expected Loss Rate (0.3% – 7.5%)',
-      'Computes Delinquency Probability (1.5% – 34%)',
-      'Derives Cost of Funds by industry segment',
-      'Outputs confidence score and HITL flag',
+      'Validates dealer, customer, equipment data',
+      'Checks for missing or inconsistent fields',
+      'Enriches sparse data with inferred defaults',
+      'Cross-references entity relationships',
+      'Computes data quality score (0-100)',
     ],
-    output: 'Risk Band + Confidence Score',
+    output: 'Validation Status + Enrichments',
   },
   {
     id: 2,
+    name: 'Risk Intelligence Agent',
+    shortName: 'Risk',
+    Icon: RiskIcon,
+    description: '4 XGBoost Models + SHAP',
+    executionType: 'Sequential',
+    usesLLM: false,
+    color: 'amber',
+    gradientFrom: 'from-amber-500',
+    gradientTo: 'to-amber-600',
+    bgLight: 'bg-amber-50',
+    borderColor: 'border-amber-200',
+    details: [
+      'Payment Behavior: Score 1-100, Grade A-F',
+      'Equipment Residual: Depreciation prediction',
+      'Dealer Health: Rolling portfolio health',
+      'Market Risk: PD/LGD with macro factors',
+      'Outputs blended confidence + HITL flag',
+    ],
+    output: 'Risk Band + 4 ML Scores',
+  },
+  {
+    id: 3,
     name: 'Market Pricing Agent',
     shortName: 'Price',
     Icon: PriceIcon,
@@ -103,7 +137,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
     output: 'All-in Rate + Projected Returns',
   },
   {
-    id: 3,
+    id: 4,
     name: 'Scenario Optimizer Agent',
     shortName: 'Scenarios',
     Icon: ScenarioIcon,
@@ -126,7 +160,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
     output: '4 Parallel Evaluations',
   },
   {
-    id: 4,
+    id: 5,
     name: 'Compliance & Policy Agent',
     shortName: 'Compliance',
     Icon: ShieldCheckIcon,
@@ -148,7 +182,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
     output: 'Policy Status + Findings',
   },
   {
-    id: 5,
+    id: 6,
     name: 'Insight & Narrative Agent',
     shortName: 'Insight',
     Icon: InsightIcon,
@@ -170,7 +204,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
     output: 'AI-Generated Narratives',
   },
   {
-    id: 6,
+    id: 7,
     name: 'HITL Escalation Agent',
     shortName: 'HITL',
     Icon: HITLIcon,
@@ -192,6 +226,28 @@ const PIPELINE_STEPS: PipelineStep[] = [
     ],
     output: 'Escalation Brief + Level',
   },
+  {
+    id: 8,
+    name: 'Validator Agent',
+    shortName: 'Validate',
+    Icon: ValidateIcon,
+    description: 'Sequential LLM (Bedrock)',
+    executionType: 'Sequential',
+    usesLLM: true,
+    color: 'indigo',
+    gradientFrom: 'from-indigo-500',
+    gradientTo: 'to-violet-500',
+    bgLight: 'bg-indigo-50',
+    borderColor: 'border-indigo-200',
+    details: [
+      'Audits all AI text for number accuracy',
+      'Checks tone coherence vs risk band & HITL flag',
+      'Validates term sheet is NOT offer language for HARD blocks',
+      'Auto-corrects misaligned fields before returning result',
+      'Assigns harmony score 0-100 for output quality',
+    ],
+    output: 'Validation Report + Corrected Fields',
+  },
 ];
 
 const ExecutionBadge = ({ type, condition }: { type: ExecutionType; condition?: string }) => {
@@ -203,8 +259,8 @@ const ExecutionBadge = ({ type, condition }: { type: ExecutionType; condition?: 
 
   const labels = {
     Sequential: 'Sequential',
-    Parallel: '⚡ Parallel',
-    Conditional: '⚡ Conditional',
+    Parallel: 'Parallel',
+    Conditional: 'Conditional',
   };
 
   return (
@@ -220,8 +276,8 @@ const ExecutionBadge = ({ type, condition }: { type: ExecutionType; condition?: 
 };
 
 const LLMBadge = ({ usesLLM }: { usesLLM: boolean }) => (
-  <span className={`text-[10px] font-medium px-2 py-0.5 rounded shadow-sm ${usesLLM ? 'bg-gradient-to-r from-purple-500 to-violet-500 text-white' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'}`}>
-    {usesLLM ? 'Bedrock LLM' : 'ML / Math'}
+  <span className={`text-[10px] font-medium px-2 py-0.5 rounded shadow-sm ${usesLLM ? 'bg-gradient-to-r from-purple-500 to-violet-500 text-white' : 'bg-gradient-to-r from-sky-500 to-blue-500 text-white'}`}>
+    {usesLLM ? 'Bedrock LLM' : 'XGBoost ML'}
   </span>
 );
 
@@ -231,14 +287,14 @@ export default function PipelineDiagram() {
   return (
     <section className="py-12">
       <div className="text-center mb-8">
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">6-Agent Pipeline</h2>
-        <p className="text-gray-500">Six intelligent agents orchestrate every deal evaluation</p>
+        <h2 className="text-2xl font-semibold text-gray-900 mb-2">8-Agent Pipeline</h2>
+        <p className="text-gray-500">Eight intelligent agents orchestrate every deal evaluation</p>
         <div className="flex justify-center gap-4 mt-4">
           <span className="text-xs text-gray-500 flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600" /> 2 ML/Math
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-sky-500 to-blue-600" /> 2 ML/Math
           </span>
           <span className="text-xs text-gray-500 flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-purple-500 to-violet-500" /> 4 Bedrock LLM
+            <span className="w-3 h-3 rounded-full bg-gradient-to-r from-purple-500 to-violet-500" /> 6 Bedrock LLM
           </span>
           <span className="text-xs text-gray-500 flex items-center gap-1">
             <span className="w-3 h-3 rounded-full bg-gradient-to-r from-amber-500 to-orange-500" /> 1 Parallel
@@ -252,20 +308,20 @@ export default function PipelineDiagram() {
       {/* Pipeline visualization */}
       <div className="relative bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl border border-slate-200 p-8">
         {/* Pipeline steps - 2 rows of 3 for better layout */}
-        <div className="grid grid-cols-3 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {PIPELINE_STEPS.map((step) => (
-            <div key={step.id} className="relative">
+            <div key={step.id} className="relative flex">
               {/* Step card */}
               <div
                 onClick={() => setActiveStep(activeStep === step.id ? null : step.id)}
                 className={`
-                  cursor-pointer transition-all duration-200
+                  cursor-pointer transition-all duration-200 w-full
                   ${activeStep === step.id ? 'scale-105 z-10' : 'hover:scale-102'}
                 `}
               >
                 <div
                   className={`
-                    relative rounded-xl border-2 p-4 transition-all duration-200
+                    relative rounded-xl border-2 p-4 transition-all duration-200 h-full flex flex-col
                     ${activeStep === step.id 
                       ? `${step.borderColor} ${step.bgLight} shadow-lg` 
                       : `border-gray-200 bg-white hover:${step.borderColor} hover:shadow-md`}
@@ -288,7 +344,7 @@ export default function PipelineDiagram() {
                   </h3>
 
                   {/* Execution Badge */}
-                  <div className="flex justify-center">
+                  <div className="flex justify-center mt-auto pt-2">
                     <ExecutionBadge type={step.executionType} condition={step.condition} />
                   </div>
                 </div>

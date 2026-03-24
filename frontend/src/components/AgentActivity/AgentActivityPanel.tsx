@@ -15,88 +15,116 @@ interface Props {
   result: any | null;
 }
 
-// New 6-Agent Architecture
+// 8-Agent Architecture
 const PIPELINE_STEPS: Omit<AgentStep, 'status' | 'duration'>[] = [
-  { id: 'agent1', agent: 'Risk Classification Agent', action: 'Computing risk score, band & delinquency', executionType: 'sequential', usesLLM: false },
-  { id: 'agent2', agent: 'Market Pricing Agent', action: 'Calculating rates, margins & spreads', executionType: 'sequential', usesLLM: false },
-  { id: 'agent3', agent: 'Scenario Optimizer Agent', action: 'Generating 4 parallel financing scenarios', executionType: 'parallel', usesLLM: true },
-  { id: 'agent4', agent: 'Compliance Policy Agent', action: 'Checking policy rules & regulatory limits', executionType: 'sequential', usesLLM: true },
-  { id: 'agent5', agent: 'Insight Narrative Agent', action: 'Generating AI insights with Sonnet 4', executionType: 'sequential', usesLLM: true },
-  { id: 'agent6', agent: 'HITL Escalation Agent', action: 'Evaluating escalation thresholds', executionType: 'conditional', usesLLM: true },
+  { id: 'agent1', agent: 'Data Intelligence Agent',   action: 'Validating, cleansing & enriching deal data',          executionType: 'sequential',  usesLLM: true  },
+  { id: 'agent2', agent: 'Risk Classification Agent', action: 'Computing risk score, band & delinquency',              executionType: 'sequential',  usesLLM: false },
+  { id: 'agent3', agent: 'Market Pricing Agent',      action: 'Calculating rates, margins & spreads',                  executionType: 'sequential',  usesLLM: false },
+  { id: 'agent4', agent: 'Scenario Optimizer Agent',  action: 'Generating 4 parallel financing scenarios',             executionType: 'parallel',    usesLLM: true  },
+  { id: 'agent5', agent: 'Compliance Policy Agent',   action: 'Checking policy rules & regulatory limits',             executionType: 'sequential',  usesLLM: true  },
+  { id: 'agent6', agent: 'Insight Narrative Agent',   action: 'Generating AI insights with Sonnet 4',                  executionType: 'sequential',  usesLLM: true  },
+  { id: 'agent7', agent: 'HITL Escalation Agent',     action: 'Evaluating escalation thresholds',                      executionType: 'conditional', usesLLM: true  },
+  { id: 'agent8', agent: 'Validator Agent',           action: 'Verifying output harmony & auto-correcting conflicts',  executionType: 'sequential',  usesLLM: true  },
 ];
 
-export default function AgentActivityPanel({ isRunning, result }: Props) {
-  const [steps, setSteps] = useState<AgentStep[]>([]);
-  const [currentStep, setCurrentStep] = useState(-1);
-  const [startTime, setStartTime] = useState<number | null>(null);
-  const resultReceivedRef = useRef(false);
+// Time (ms) each agent spends in the "running" state during the animated preview.
+// Agent 8 is excluded — it stays running until the real backend result arrives.
+const STEP_DELAYS = [2200, 700, 500, 2800, 1800, 2200, 700];
 
-  // Reset when isRunning starts
+export default function AgentActivityPanel({ isRunning, result }: Props) {
+  const [steps, setSteps]             = useState<AgentStep[]>([]);
+  const [currentStep, setCurrentStep] = useState(-1);
+  const [startTime, setStartTime]     = useState<number | null>(null);
+  const [progressMap, setProgressMap] = useState<Record<string, number>>({});
+  const resultReceivedRef             = useRef(false);
+
+  // ── Reset on new run ───────────────────────────────────────────────────────
   useEffect(() => {
     if (isRunning) {
       resultReceivedRef.current = false;
       setStartTime(Date.now());
+      setProgressMap({});
       setSteps(PIPELINE_STEPS.map(s => ({ ...s, status: 'pending' as const })));
       setCurrentStep(0);
     }
   }, [isRunning]);
 
-  // Animate steps while waiting for result
+  // ── Animate steps during backend processing ────────────────────────────────
   useEffect(() => {
     if (!isRunning || currentStep < 0 || resultReceivedRef.current) return;
 
-    // Only animate up to the SECOND-TO-LAST step
-    // Keep last step running until backend responds
-    if (currentStep < PIPELINE_STEPS.length - 1) {
-      // Mark current step as running
-      setSteps(prev => prev.map((s, i) => 
-        i === currentStep ? { ...s, status: 'running' as const } : s
-      ));
+    const stepId = PIPELINE_STEPS[currentStep]?.id;
 
-      // Wait longer for LLM steps
-      const baseDelays = [200, 200, 800, 600, 1500, 300];
-      const timer = setTimeout(() => {
+    if (currentStep < PIPELINE_STEPS.length - 1) {
+      const delay = STEP_DELAYS[currentStep] ?? 800;
+
+      // Mark running, reset progress to 0
+      setSteps(prev => prev.map((s, i) => i === currentStep ? { ...s, status: 'running' as const } : s));
+      setProgressMap(prev => ({ ...prev, [stepId]: 0 }));
+
+      // Two rAF passes so 0% renders before CSS transition fires toward 100%
+      const rafId = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setProgressMap(prev => ({ ...prev, [stepId]: 100 }));
+        });
+      });
+
+      // Complete and advance after delay
+      const completeTimer = setTimeout(() => {
         if (!resultReceivedRef.current) {
-          setSteps(prev => prev.map((s, i) => 
-            i === currentStep ? { ...s, status: 'completed' as const, duration: baseDelays[currentStep] } : s
+          setSteps(prev => prev.map((s, i) =>
+            i === currentStep ? { ...s, status: 'completed' as const, duration: delay } : s
           ));
           setCurrentStep(c => c + 1);
         }
-      }, baseDelays[currentStep]);
+      }, delay);
 
-      return () => clearTimeout(timer);
-    } else if (currentStep === PIPELINE_STEPS.length - 1) {
-      // LAST STEP: Keep it running until we get the actual result
-      setSteps(prev => prev.map((s, i) => 
-        i === currentStep ? { ...s, status: 'running' as const } : s
-      ));
-      // Don't advance - wait for result to complete this step
+      return () => { cancelAnimationFrame(rafId); clearTimeout(completeTimer); };
+
+    } else {
+      // Agent 8: keep spinning until result arrives; partially fill bar to show activity
+      setSteps(prev => prev.map((s, i) => i === currentStep ? { ...s, status: 'running' as const } : s));
+      setProgressMap(prev => ({ ...prev, [stepId]: 0 }));
+      const rafId = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setProgressMap(prev => ({ ...prev, [stepId]: 65 }));
+        });
+      });
+      return () => cancelAnimationFrame(rafId);
     }
   }, [isRunning, currentStep]);
 
-  // Sync with actual backend result
+  // ── Sync with actual backend result ───────────────────────────────────────
   useEffect(() => {
     if (result && !resultReceivedRef.current) {
       resultReceivedRef.current = true;
-      const pipelineMeta = result.pipeline_meta;
-      const executedAgents = pipelineMeta?.agents_executed || [];
-      
-      // Update steps based on actual backend response
+      const executedAgents = result.pipeline_meta?.agents_executed || [];
+
+      // Snap progress bars to their final state
+      const finalProgress: Record<string, number> = {};
+      PIPELINE_STEPS.forEach((step, idx) => {
+        const wasSkipped = executedAgents.some(
+          (a: string) => a.includes(`Agent${idx + 1}`) && a.includes('[SKIPPED]')
+        );
+        finalProgress[step.id] = wasSkipped ? 0 : 100;
+      });
+      setProgressMap(finalProgress);
+
       setSteps(prev => prev.map((step, idx) => {
-        const agentKey = `Agent${idx + 1}`;
-        const wasExecuted = executedAgents.some((a: string) => a.includes(agentKey));
-        const wasSkipped = executedAgents.some((a: string) => a.includes(agentKey) && a.includes('[SKIPPED]'));
-        
+        const wasSkipped = executedAgents.some(
+          (a: string) => a.includes(`Agent${idx + 1}`) && a.includes('[SKIPPED]')
+        );
         return {
           ...step,
-          status: wasSkipped ? 'skipped' as const : 'completed' as const,
-          duration: step.usesLLM ? (800 + Math.random() * 400) : (150 + Math.random() * 100)
+          status:   wasSkipped ? 'skipped' as const : 'completed' as const,
+          duration: step.usesLLM ? (800 + Math.random() * 400) : (150 + Math.random() * 100),
         };
       }));
       setCurrentStep(PIPELINE_STEPS.length);
     }
   }, [result]);
 
+  // ── Status icon ────────────────────────────────────────────────────────────
   const getStatusIcon = (status: AgentStep['status']) => {
     switch (status) {
       case 'completed':
@@ -112,9 +140,7 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
           </svg>
         );
       case 'running':
-        return (
-          <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-        );
+        return <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />;
       case 'error':
         return (
           <svg className="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -126,6 +152,7 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
     }
   };
 
+  // ── Empty state ────────────────────────────────────────────────────────────
   if (steps.length === 0) {
     return (
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
@@ -146,11 +173,13 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
     );
   }
 
-  const totalTime = startTime ? Date.now() - startTime : 0;
-  const allCompleted = steps.every(s => s.status === 'completed');
+  const totalTime    = startTime ? Date.now() - startTime : 0;
+  const allCompleted = steps.every(s => s.status === 'completed' || s.status === 'skipped');
 
+  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+      {/* Panel header */}
       <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
@@ -164,86 +193,82 @@ export default function AgentActivityPanel({ isRunning, result }: Props) {
             <h3 className="text-sm font-semibold text-gray-800">Agent Pipeline</h3>
           </div>
           {allCompleted && (
-            <span className="text-xs text-green-600 font-medium bg-green-50 px-2 py-1 rounded">
+            <span data-testid="pipeline-complete" className="text-xs text-green-600 font-medium bg-green-50 px-2 py-1 rounded">
               Completed in {(totalTime / 1000).toFixed(1)}s
             </span>
           )}
         </div>
       </div>
+
+      {/* Step list */}
       <div className="divide-y divide-gray-100">
-        {steps.map((step) => (
-          <div
-            key={step.id}
-            className={`flex items-center gap-3 px-4 py-3 transition-colors ${
-              step.status === 'running' ? 'bg-blue-50' : step.status === 'skipped' ? 'bg-gray-50/50' : ''
-            }`}
-          >
-            <div className="flex-shrink-0">{getStatusIcon(step.status)}</div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`font-medium text-sm ${
-                  step.status === 'running' ? 'text-blue-700' : 
-                  step.status === 'skipped' ? 'text-gray-400' : 'text-gray-900'
-                }`}>
-                  {step.agent}
-                </span>
-                {step.usesLLM && (
-                  <span className="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded font-medium">
-                    LLM
-                  </span>
-                )}
-                {step.executionType === 'parallel' && (
-                  <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">
-                    ⚡ Parallel
-                  </span>
-                )}
-                {step.executionType === 'conditional' && (
-                  <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">
-                    ⚡ Conditional
-                  </span>
+        {steps.map((step, stepIdx) => {
+          const pct      = progressMap[step.id] ?? 0;
+          const delay    = stepIdx < STEP_DELAYS.length ? STEP_DELAYS[stepIdx] : 8000;
+          const showBar  = step.status !== 'pending' && step.status !== 'error';
+          const barColor =
+            step.status === 'completed' ? 'bg-green-500' :
+            step.status === 'skipped'   ? 'bg-gray-300'  : 'bg-blue-500';
+
+          return (
+            <div
+              key={step.id}
+              className={`px-4 py-3 transition-colors ${
+                step.status === 'running'  ? 'bg-blue-50'    :
+                step.status === 'skipped'  ? 'bg-gray-50/50' : ''
+              }`}
+            >
+              {/* Top row: icon + name + badges + duration */}
+              <div className="flex items-center gap-3">
+                <div className="flex-shrink-0">{getStatusIcon(step.status)}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`font-medium text-sm ${
+                      step.status === 'running' ? 'text-blue-700' :
+                      step.status === 'skipped' ? 'text-gray-400' : 'text-gray-900'
+                    }`}>
+                      {step.agent}
+                    </span>
+                    {step.usesLLM && (
+                      <span className="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded font-medium">LLM</span>
+                    )}
+                    {step.executionType === 'parallel' && (
+                      <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">Parallel</span>
+                    )}
+                    {step.executionType === 'conditional' && (
+                      <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">Conditional</span>
+                    )}
+                  </div>
+                  <p className={`text-xs ${
+                    step.status === 'running' ? 'text-blue-600' :
+                    step.status === 'skipped' ? 'text-gray-400 italic' : 'text-gray-500'
+                  }`}>
+                    {step.status === 'skipped' ? 'Skipped (confidence \u2265 85%)' : step.action}
+                  </p>
+                </div>
+                {step.duration && step.status === 'completed' && (
+                  <span className="text-xs text-gray-400 flex-shrink-0">{Math.round(step.duration)}ms</span>
                 )}
               </div>
-              <p className={`text-xs ${
-                step.status === 'running' ? 'text-blue-600' : 
-                step.status === 'skipped' ? 'text-gray-400 italic' : 'text-gray-500'
-              }`}>
-                {step.status === 'skipped' ? 'Skipped (confidence ≥ 85%)' : step.action}
-              </p>
-            </div>
-            {step.duration && step.status !== 'skipped' && (
-              <span className="text-xs text-gray-400 flex-shrink-0">
-                {Math.round(step.duration)}ms
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
 
-      {/* Bedrock Call Details */}
-      {result?.ai_insights?._meta && (
-        <div className="border-t border-gray-100 px-4 py-3 bg-gradient-to-r from-purple-50 to-transparent">
-          <div className="flex items-center gap-2 mb-2">
-            <svg className="w-4 h-4 text-purple-600" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-            </svg>
-            <span className="text-xs font-semibold text-purple-700 uppercase tracking-wide">Bedrock API Call</span>
-          </div>
-          <div className="grid grid-cols-3 gap-4 text-xs">
-            <div>
-              <span className="text-gray-500">Model</span>
-              <p className="font-medium text-gray-800 truncate">{result.ai_insights._meta.model}</p>
+              {/* Progress bar */}
+              {showBar && (
+                <div className="mt-2 ml-7 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${barColor}`}
+                    style={{
+                      width: `${step.status === 'completed' ? 100 : pct}%`,
+                      transition: step.status === 'completed'
+                        ? 'width 0.25s ease-out'
+                        : `width ${delay}ms ease-out`,
+                    }}
+                  />
+                </div>
+              )}
             </div>
-            <div>
-              <span className="text-gray-500">Input Tokens</span>
-              <p className="font-medium text-gray-800">{(result.ai_insights._meta.input_tokens || result.ai_insights._meta.prompt_tokens)?.toLocaleString()}</p>
-            </div>
-            <div>
-              <span className="text-gray-500">Output Tokens</span>
-              <p className="font-medium text-gray-800">{(result.ai_insights._meta.output_tokens || result.ai_insights._meta.completion_tokens)?.toLocaleString()}</p>
-            </div>
-          </div>
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 }

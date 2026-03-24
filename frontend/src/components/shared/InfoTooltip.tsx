@@ -21,7 +21,7 @@ export default function InfoTooltip({ text, position = 'top' }: Props) {
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
     >
-      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-200 hover:bg-dll-orange hover:text-white text-gray-500 text-[10px] font-bold transition-colors">
+      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-200 hover:bg-dll-primary hover:text-white text-gray-500 text-[10px] font-bold transition-colors">
         i
       </span>
       {show && (

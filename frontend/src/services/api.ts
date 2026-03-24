@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8064';
 
 export interface EvaluateRequest {
   dealer_id:      string;
@@ -55,7 +55,7 @@ export interface AIInsights {
   term_sheet_language:  string;
 }
 
-// 6-Agent Pipeline: New interfaces for Agent 4 (Compliance)
+// 8-Agent Pipeline: New interfaces for Agent 4 (Compliance)
 export interface ComplianceResult {
   policy_status:         'PASS' | 'WARN' | 'BLOCK';
   policy_findings:       string[];
@@ -63,7 +63,7 @@ export interface ComplianceResult {
   recommended_adjustments: string[];
 }
 
-// 6-Agent Pipeline: New interfaces for Agent 6 (HITL Escalation)
+// 8-Agent Pipeline: New interfaces for Agent 7 (HITL Escalation)
 export interface HITLDetail {
   hitl_flag_reason:       string;
   primary_risk_driver:    string;
@@ -71,24 +71,109 @@ export interface HITLDetail {
   escalation_level:       'SENIOR_ANALYST' | 'RISK_COMMITTEE';
 }
 
-// 6-Agent Pipeline: Pipeline execution metadata
+// 8-Agent Pipeline: Data Intelligence Agent result
+export interface DataIntelligenceResult {
+  data_quality_score:    number;
+  validation_status:     'PASS' | 'WARN' | 'FAIL';
+  warnings:              string[];
+  enrichments:           Record<string, unknown>;
+  cross_entity_insights: string;
+  recommended_actions:   string[];
+}
+
+// 8-Agent Pipeline: Bedrock API call log entry
+export interface BedrockLogEntry {
+  agent:         string;
+  model:         string;
+  input_tokens:  number;
+  output_tokens: number;
+  latency_ms:    number;
+  status:        'success' | 'error';
+  error?:        string;
+}
+
+// 8-Agent Pipeline: Validator Agent result
+export interface ValidationReport {
+  validation_status:   'VALID' | 'WARN' | 'CORRECTED';
+  issues_found:        string[];
+  corrections_applied: string[];
+  harmony_score:       number;
+  validation_summary:  string;
+  agent:               string;
+  latency_ms:          number;
+}
+
+// 8-Agent Pipeline: Pipeline execution metadata
 export interface PipelineMeta {
   agents_executed:             string[];
   parallel_agents:             string[];
   conditional_agents_triggered: string[];
   total_agents:                number;
   llm_agents:                  number;
+  ml_models?:                  number;
+}
+
+// Enhanced ML model outputs (Agent 2.5: Risk Intelligence)
+export interface BehaviorScoreML {
+  score:        number;
+  grade:        string;
+  on_time_pct:  number;
+  trend:        string;
+  risk_factors: string[];
+  model_version: string;
+}
+
+export interface ResidualPredictionML {
+  predicted:          number;
+  confidence_band:    [number, number];
+  depreciation_curve: string;
+  market_demand:      string;
+  volatility:         number;
+  key_factors:        string[];
+  model_version:      string;
+}
+
+export interface DealerHealthML {
+  health_score:        number;
+  health_grade:        string;
+  delinquency_rate:    number;
+  volume_trend:        string;
+  tier_recommendation: string;
+  risk_factors:        string[];
+  model_version:       string;
+}
+
+export interface MarketRiskML {
+  base_pd:                  number;
+  adjusted_pd:              number;
+  lgd:                      number;
+  expected_loss:            number;
+  market_condition_adj_bps: number;
+  risk_band:                string;
+  model_version:            string;
+}
+
+export interface EnhancedRiskAssessment {
+  behavior_score:        BehaviorScoreML;
+  residual_prediction:   ResidualPredictionML;
+  dealer_health:         DealerHealthML;
+  market_risk:           MarketRiskML;
+  pricing_adjustment_bps: number;
 }
 
 export interface EvaluateResponse {
-  deal_context:  Record<string, unknown>;
-  risk:          RiskResult;
-  pricing:       PricingResult;
-  scenarios:     Scenario[];
-  compliance:    ComplianceResult;
-  ai_insights:   AIInsights;
-  hitl_detail:   HITLDetail | Record<string, never>;
-  pipeline_meta: PipelineMeta;
+  deal_context:             Record<string, unknown>;
+  data_intelligence:        DataIntelligenceResult;
+  risk:                     RiskResult;
+  pricing:                  PricingResult;
+  scenarios:                Scenario[];
+  compliance:               ComplianceResult;
+  ai_insights:              AIInsights;
+  hitl_detail:              HITLDetail | Record<string, never>;
+  validation_report?:       ValidationReport;
+  bedrock_logs:             BedrockLogEntry[];
+  pipeline_meta:            PipelineMeta;
+  enhanced_risk_assessment: EnhancedRiskAssessment;
 }
 
 export interface HITLQueueItem {
@@ -118,10 +203,55 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+// Create entity interfaces
+export interface DealerCreate {
+  name: string;
+  segment: string;
+  region: string;
+  yrs_relationship?: number;
+  portfolio_volume_m?: number;
+  tier?: string;
+}
+
+export interface CustomerCreate {
+  name: string;
+  credit_rating?: string;  // Optional when using ML prediction
+  industry: string;
+  annual_revenue_m?: number;
+  yrs_in_business?: number;
+  existing_dll_exposure_m?: number;
+}
+
+export interface EquipmentCreate {
+  name: string;
+  manufacturer: string;
+  asset_class: string;
+  useful_life_yrs?: number;
+  residual_benchmark?: number;
+}
+
 export const api = {
   getDealers:   () => request<any[]>('/api/v1/dealers/'),
   getCustomers: () => request<any[]>('/api/v1/customers/'),
   getEquipment: () => request<any[]>('/api/v1/equipment/'),
+
+  createDealer: (data: DealerCreate) =>
+    request<any>('/api/v1/dealers/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  createCustomer: (data: CustomerCreate) =>
+    request<any>('/api/v1/customers/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  createEquipment: (data: EquipmentCreate) =>
+    request<any>('/api/v1/equipment/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   evaluateDeal: (payload: EvaluateRequest) =>
     request<EvaluateResponse>('/api/v1/pricing/evaluate', {
